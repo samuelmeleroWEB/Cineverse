@@ -1,179 +1,138 @@
-.footerCineverse {
-  background-color: #050505;
-  color: #fff;
-  padding: 30px 0 0 0;
-  margin-top: 0;
-  position: relative;
-  font-family: 'Open Sans', sans-serif;
-  border-top: 3px solid transparent;
-  border-image: linear-gradient(to right, #322366, #00bfff, #ff00ff) 1;
-  
+﻿.footerCineverse {
+  border-top: 1px solid var(--cv-border);
+  background: var(--cv-surface);
+  color: var(--cv-muted);
+  font: 500 .875rem/1.6 var(--cv-font);
+}
+
+.footerContent, .footerBottom {
+  max-width: var(--cv-width);
+  margin-inline: auto;
+  padding-inline: var(--cv-gutter);
 }
 
 .footerContent {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
   display: grid;
-  grid-template-columns: 1.5fr 1fr 1fr 1.5fr;
-  gap: 40px;
-}
-
-.footerSection h3 {
-  font-family: 'Montserrat', sans-serif;
-  font-size: 1.1rem;
-  margin-bottom: 20px;
-  color: #fff;
-  font-weight: 700;
-  letter-spacing: 1px;
+  grid-template-columns: 1.3fr 1fr 1fr 1.3fr;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding-block: clamp(2rem, 5vw, 4rem);
 }
 
 .footerLogo {
-  font-family: 'MiFuenteCine', sans-serif;
-  font-size: 3rem;
-  margin-bottom: 15px;
- background: linear-gradient(
-    135deg, 
-    #8c8aff 10%,    /* Un toque de blanco arriba a la izquierda */
-    #2bd5ff 50%,    /* Azul Cian/Eléctrico brillante */
-    #7746fc 100%    /* Morado intenso abajo a la derecha */
-  );
-  
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  margin-bottom: .75rem;
+  color: var(--cv-gold);
+  font: 400 1.875rem/1 var(--cv-brand-font);
+  letter-spacing: .06em;
 }
 
-.brand p {
-  color: #a0a0a0;
-  line-height: 1.6;
-  font-size: 0.9rem;
-  margin-bottom: 20px;
+.footerSection h3 {
+  margin-bottom: .75rem;
+  color: var(--cv-text);
+  font: 800 .8125rem/1.5 var(--cv-font);
+  letter-spacing: .09em;
 }
 
-.socialIcons {
-  display: flex;
-  gap: 15px;
-}
-
-.socialIcons a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: rgba(255,255,255,0.1);
-  border-radius: 50%;
-  color: white;
-  transition: all 0.3s ease;
-  font-size: 1.2rem;
-}
-
-.socialIcons a:hover {
-  background: #00bfff;
-  transform: translateY(-5px);
-  box-shadow: 0 0 10px #00bfff;
+.footerCineverse p {
+  font: inherit;
 }
 
 .links ul {
   list-style: none;
-  padding: 0;
 }
 
-.links li {
-  margin-bottom: 12px;
+.footerCineverse a {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  transition: color var(--cv-transition), background-color var(--cv-transition), border-color var(--cv-transition);
 }
 
 .links a {
-  color: #a0a0a0;
-  text-decoration: none;
-  transition: color 0.3s;
-  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-block: .25rem;
 }
 
 .links a:hover {
-  color: #00bfff;
-  padding-left: 5px;
+  color: var(--cv-gold);
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 
-.newsletter p {
-  color: #a0a0a0;
-  font-size: 0.9rem;
-  margin-bottom: 15px;
+.socialIcons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: var(--cv-gap);
+}
+
+.socialIcons a {
+  display: grid;
+  place-items: center;
+  width: var(--cv-target);
+  height: var(--cv-target);
+  border: 1px solid var(--cv-control-border);
+  border-radius: var(--cv-radius);
+  color: var(--cv-text);
+  font-size: 1rem;
+}
+
+.socialIcons a:hover {
+  border-color: var(--cv-gold);
+  background: var(--cv-border);
+  color: var(--cv-gold);
 }
 
 .newsletterForm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  gap: .625rem;
+  margin-top: var(--cv-gap);
 }
 
-.newsletterForm input {
-  padding: 12px;
-  border-radius: 5px;
-  border: 1px solid #333;
-  background: #1a1a1a;
-  color: white;
-  outline: none;
+.newsletterForm input, .newsletterForm button {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--cv-target);
+  padding: .625rem .75rem;
+  border: 1px solid var(--cv-control-border);
+  border-radius: var(--cv-radius);
+  background: var(--cv-background);
+  color: var(--cv-text);
+  font: inherit;
 }
 
-.newsletterForm input:focus {
-  border-color: #00bfff;
+.newsletterForm input::placeholder {
+  color: var(--cv-muted);
 }
 
 .newsletterForm button {
-  padding: 12px;
-  background: linear-gradient(90deg, #00bfff, #322366);
-  border: none;
-  color: white;
-  font-weight: bold;
-  border-radius: 5px;
+  border-color: var(--cv-gold);
+  background: var(--cv-gold);
+  color: var(--cv-background);
+  font-weight: 800;
   cursor: pointer;
-  transition: opacity 0.3s;
+  transition: background-color var(--cv-transition), border-color var(--cv-transition);
 }
 
 .newsletterForm button:hover {
-  opacity: 0.9;
+  border-color: var(--cv-gold-hover);
+  background: var(--cv-gold-hover);
 }
 
 .footerBottom {
-  text-align: center;
-  margin-top: 50px;
-  padding: 20px;
-  border-top: 1px solid #1a1a1a;
-  color: #555;
-  font-size: 0.8rem;
-}
-/* Tablet: 2 columnas */
-@media (max-width: 1024px) {
-  .footerContent {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 30px;
-  }
+  padding-block: 1rem;
+  border-top: 1px solid var(--cv-border);
+  font-size: .8125rem;
 }
 
-/* Móvil: 1 columna */
-@media (max-width: 640px) {
+@media (max-width: 56rem) {
   .footerContent {
-    grid-template-columns: 1fr;
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .footerCineverse {
-    padding-top: 24px;
-  }
-
-  .footerSection {
-    text-align: left;
-  }
-
-  .socialIcons {
-    margin-bottom: 5px;
-  }
-
-  .footerBottom {
-    margin-top: 30px;
-    padding: 16px 8px;
-    font-size: 0.75rem;
+  .brand, .newsletter {
+    grid-column: 1 / -1;
+    max-width: 28rem;
   }
 }

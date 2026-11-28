@@ -1,50 +1,63 @@
-/* Definimos la nueva fuente */
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap');
-
-@font-face {
-  font-family: 'MiFuenteCine';   /* Ponle el nombre que tú quieras usar después */
-  src: url('../src/assets/fonts/Cine-title.ttf') format('truetype'); /* LA RUTA DEBE SER EXACTA */
+﻿@font-face {
+  font-family: "Cine-title";
+  src: url("./assets/fonts/Cine-title.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
+  font-display: swap;
 }
 
-*{
+* {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-body{
-background: #4a31a3;
-background: linear-gradient(0deg,rgba(74, 49, 163, 0.88) 0%, rgba(71, 40, 158, 1) 42%, rgba(24, 27, 31, 1) 96%, rgba(24, 27, 31, 1) 98%);
-
-background-size: cover;
-}
-/* En tu archivo index.css o App.css */
-
-/* Títulos impactantes */
-h1, h2, h3, h4,a,button {
-  font-family: 'Montserrat', sans-serif;
-  font-weight: 700; /* Bold */
-}
-
-/* Texto general fácil de leer */
-body, p, span {
-  font-family: 'Montserrat', sans-serif;
-  font-weight: 400; /* Normal */
-}
-
-/* Suponiendo que el navbar mide unos 72px de alto */
-.app-content {
-  padding-top: 42px;
+:root {
+  color-scheme: dark;
+  --cv-background: #101114;
+  --cv-surface: #1b1d22;
+  --cv-border: #292c33;
+  --cv-control-border: #6b6f79;
+  --cv-gold: #e5b65d;
+  --cv-gold-hover: #f1cb82;
+  --cv-text: #f4f2ed;
+  --cv-muted: #a3a6ad;
+  --cv-font: "Segoe UI", system-ui, sans-serif;
+  --cv-brand-font: "Cine-title", var(--cv-font);
+  --cv-gap: 1rem;
+  --cv-gutter: clamp(1rem, 3.5vw, 4rem);
+  --cv-width: 90rem;
+  --cv-radius: .5rem;
+  --cv-target: 44px;
+  --cv-transition: 180ms ease;
 }
 
-@media (max-width: 600px) {
-  .app-content {
-    padding-top: 80px;
-  }
+body {
+  background: var(--cv-background);
+  color: var(--cv-text);
+  font-family: var(--cv-font);
 }
 
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-content { flex: 1; }
+
+:where(button, input, select, textarea) { font-family: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--cv-gold);
+  outline-offset: 3px;
+}
+
+img[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --cv-transition: 0ms; }
+}
 
 .swiper {
   margin-top: 80px;

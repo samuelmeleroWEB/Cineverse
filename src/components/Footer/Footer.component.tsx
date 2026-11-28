@@ -15,10 +15,10 @@ export default function Footer() {
             Vive el cine como nunca antes con nuestra tecnología láser 4K y sonido Dolby Atmos.
           </p>
           <div className={estilos.socialIcons}>
-            <a href="#"><FaInstagram /></a>
-            <a href="#"><FaTwitter /></a>
-            <a href="#"><FaTiktok /></a>
-            <a href="#"><FaYoutube /></a>
+            <a href="#" aria-label="Instagram"><FaInstagram /></a>
+            <a href="#" aria-label="Twitter"><FaTwitter /></a>
+            <a href="#" aria-label="TikTok"><FaTiktok /></a>
+            <a href="#" aria-label="YouTube"><FaYoutube /></a>
           </div>
         </div>
 
@@ -51,7 +51,7 @@ export default function Footer() {
           <h3>NO TE PIERDAS NADA</h3>
           <p>Suscríbete para recibir ofertas exclusivas y palomitas gratis en tu cumpleaños.</p>
           <form className={estilos.newsletterForm}>
-            <input type="email" placeholder="Tu correo electrónico..." />
+            <input type="email" aria-label="Tu correo electrónico" placeholder="Tu correo electrónico..." />
             <button type="button">SUSCRIBIRME</button>
           </form>
         </div>
