@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import estilos from "./MvpMovies.module.css";
-import {
-  getMvpMovies,
-  updateMvpMovies,
-  getMovies,
-} from "../../../services/movies.services";
+import { FiCheck, FiImage, FiMinus, FiPlus } from "react-icons/fi";
+import { getMvpMovies, updateMvpMovies, getMovies } from "../../../services/movies.services";
+import { Bone, FilmImage, Notice, PageHeading } from "../AdminUI";
+import ui from "../AdminUI.module.css";
+import styles from "./MvpMovies.module.css";
 
 type Movie = {
   _id: string;
   title: string;
   posterUrl?: string;
-  mvpImageUrl?: string; //
+  mvpImageUrl?: string;
 };
 
 export function MvpMovies() {
@@ -19,246 +18,112 @@ export function MvpMovies() {
   const [allMovies, setAllMovies] = useState<Movie[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "error" | null>(null);
 
   useEffect(() => {
     async function load() {
       try {
-        setLoading(true);
-
         const movies = await getMovies();
-
-        let mvp: Movie[] = [];
-        try {
-          mvp = await getMvpMovies();
-        } catch (err) {
-          console.warn("Aún no hay endpoint /movies/mvp o ha fallado", err);
-        }
-
+        const mvp: Movie[] = await getMvpMovies();
         setAllMovies(movies);
-        setSelectedIds(mvp.map((m) => m._id));
+        setSelectedIds(mvp.map((movie) => movie._id));
       } catch (err) {
-        console.error("Error cargando MVP pelis", err);
+        console.error("Error cargando las películas destacadas:", err);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
     }
-
     load();
   }, []);
 
-  // para marcar o desmarcar mvp
-  const toggleMovie = (id: string) => {
-    setSelectedIds((prev) => 
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    // si ya esta seleccionada se quita, si no se añade
-  );
-  };
-// navegamos al form de pelicula para editarlo
-  const goEditBanner = (movie: Movie) => {
-    navigate("/admin/movies/edit", { state: { movie } });
-  };
+  function toggleMovie(id: string) {
+    setSaveStatus(null);
+    setSelectedIds((previous) => previous.includes(id)
+      ? previous.filter((item) => item !== id)
+      : [...previous, id]);
+  }
 
-  //  se ejecuta al guardar cambios
-  const handleSave = async () => {
+  async function handleSave() {
+    setSaving(true);
+    setSaveStatus(null);
     try {
-      setSaving(true);
       await updateMvpMovies(selectedIds);
+      setSaveStatus("saved");
     } catch (err) {
       console.error("Error guardando MVP", err);
+      setSaveStatus("error");
     } finally {
       setSaving(false);
     }
-  };
-
-  //  Calculamos SIN hooks (así no rompemos el orden)
-  // Peliculas actualmente mvp
-  const currentMvp = allMovies.filter((m) => selectedIds.includes(m._id));
-  // Peliculas no MVP
-  const otherMovies = allMovies.filter((m) => !selectedIds.includes(m._id));
-
-  if (loading) {
-    return <div className={estilos.wrapper}>Cargando películas...</div>;
   }
 
+  const sections = [
+    { title: "Selección actual", active: true, empty: "Aún no hay películas destacadas." },
+    { title: "Resto del catálogo", active: false, empty: "No hay más películas disponibles." },
+  ];
+
   return (
-    <div className={estilos.wrapper}>
-      <header className={estilos.header}>
-        <div>
-          <h1 className={estilos.title}>MVP PELÍCULAS</h1>
-          <p className={estilos.subtitle}>
-            Elige qué películas aparecerán en el carrusel principal de la home.
-          </p>
-          <p className={estilos.hint}>
-            Solo podrás seleccionar películas que tengan{" "}
-            <strong>imagen ancha</strong> (banner MVP).
-          </p>
-        </div>
-
-        <button
-          className={estilos.saveButton}
-          onClick={handleSave}
-          disabled={saving}
-        >
-          {saving ? "Guardando..." : "Guardar cambios"}
-        </button>
-      </header>
-
-      {/* SECCIÓN 1: MVP ACTUALES */}
-      <section className={estilos.section}>
-        <div className={estilos.sectionHeader}>
-          <h2 className={estilos.sectionTitle}>
-            MVP del mes ({currentMvp.length})
-          </h2>
-          <p className={estilos.sectionSubtitle}>
-            Haz clic en una tarjeta para <strong>quitarla</strong> de las MVP.
-          </p>
-        </div>
-
-        {currentMvp.length === 0 ? (
-          <p className={estilos.emptyText}>
-            Todavía no hay películas marcadas como MVP. Selecciona algunas
-            abajo.
-          </p>
-        ) : (
-          <div className={estilos.grid}>
-            {currentMvp.map((movie) => {
-              const hasBanner = !!movie.mvpImageUrl;
-
-              return (
-                <div key={movie._id} className={estilos.movieCardWrap}>
-                  <button
-                    type="button"
-                    className={`${estilos.movieCard} ${estilos.movieCardSelected}`}
-                    onClick={() => toggleMovie(movie._id)}
-                  >
-                    <div className={estilos.posterWrapper}>
-                      {movie.posterUrl ? (
-                        <img
-                          src={movie.posterUrl}
-                          alt={movie.title}
-                          className={estilos.poster}
-                        />
-                      ) : (
-                        <div className={estilos.posterPlaceholder}>
-                          Sin póster
+    <>
+      <PageHeading title="Películas destacadas"
+        description="Elige qué películas aparecen en el carrusel de inicio. Se requiere un banner horizontal."
+        action={<button type="button" className={ui.primary} disabled={saving || loading || loadError} onClick={handleSave}>
+          {saving ? "Guardando…" : "Guardar cambios"}
+        </button>} />
+      <div className={styles.sections}>
+        {saveStatus && <div className={ui.panel}>
+          {saveStatus === "error" ? <Notice error>No se pudieron guardar los cambios.</Notice>
+            : <p className={styles.saved} role="status"><FiCheck aria-hidden="true" /> Cambios guardados.</p>}
+        </div>}
+        {loadError ? <div className={ui.panel}><Notice error>No se pudieron cargar las películas destacadas.</Notice></div>
+          : sections.map(({ title, active, empty }) => {
+            const movies = allMovies.filter((movie) => selectedIds.includes(movie._id) === active);
+            return (
+              <section key={title} aria-busy={loading}>
+                <h2 className={styles.sectionTitle}>{title}{!loading && <span className={ui.badge}>{movies.length}</span>}</h2>
+                {loading ? (
+                  <div className={styles.grid} aria-hidden="true">
+                    {Array.from({ length: active ? 2 : 4 }, (_, index) => (
+                      <div className={styles.card} key={index}>
+                        <div className={styles.mediaPlaceholder}><Bone height="100%" /></div>
+                        <div className={styles.cardBody}><Bone width="76%" height="22.5px" /><Bone width="92px" height="24px" /><Bone width="100px" height="44px" /></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : movies.length ? (
+                  <div className={styles.grid}>
+                    {movies.map((movie) => (
+                      <article className={styles.card} key={movie._id} data-selected={active}>
+                        <FilmImage src={movie.mvpImageUrl || movie.posterUrl} wide />
+                        <div className={styles.cardBody}>
+                          <h3>{movie.title}</h3>
+                          <span className={active ? ui.adminBadge : movie.mvpImageUrl ? ui.badge : ui.warningBadge}>
+                            {active ? "Destacada" : movie.mvpImageUrl ? "Disponible" : "Falta banner"}
+                          </span>
+                          {active && !movie.mvpImageUrl && <span className={ui.warningBadge}>Falta banner</span>}
+                          <div className={styles.actions}>
+                            {(active || movie.mvpImageUrl) && <button type="button" className={ui.button}
+                              aria-label={`${active ? "Quitar" : "Destacar"} ${movie.title}`}
+                              onClick={() => toggleMovie(movie._id)}>
+                              {active ? <><FiMinus aria-hidden="true" /> Quitar</> : <><FiPlus aria-hidden="true" /> Destacar</>}
+                            </button>}
+                            {!movie.mvpImageUrl && <button type="button" className={ui.button}
+                              onClick={() => navigate("/admin/movies/edit", { state: { movie } })}>
+                              <FiImage aria-hidden="true" /> Añadir banner
+                            </button>}
+                          </div>
                         </div>
-                      )}
-                    </div>
-
-                    <div className={estilos.movieInfo}>
-                      <h3 className={estilos.movieTitle}>{movie.title}</h3>
-                      <span className={estilos.badge}>MVP</span>
-
-                      {!hasBanner && (
-                        <span className={estilos.missingBadge}>
-                          Falta imagen ancha
-                        </span>
-                      )}
-                    </div>
-
-                    <span className={estilos.removeHint}>
-                      Click para quitar
-                    </span>
-                  </button>
-
-                  {!hasBanner && (
-                    <button
-                      type="button"
-                      className={estilos.addBannerBtn}
-                      onClick={() => goEditBanner(movie)}
-                    >
-                      Añadir banner
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* SECCIÓN 2: OTRAS PELÍCULAS */}
-      <section className={estilos.section}>
-        <div className={estilos.sectionHeader}>
-          <h2 className={estilos.sectionTitle}>Otras películas</h2>
-          <p className={estilos.sectionSubtitle}>
-            Haz clic en una tarjeta para <strong>añadirla</strong> a MVP (solo
-            si tiene banner).
-          </p>
-        </div>
-
-        {otherMovies.length === 0 ? (
-          <p className={estilos.emptyText}>
-            No hay más películas disponibles. Crea nuevas películas en
-            “Películas”.
-          </p>
-        ) : (
-          <div className={estilos.grid}>
-            {otherMovies.map((movie) => {
-              const hasBanner = !!movie.mvpImageUrl; // comrpobamos si existe esa propiedad y guardamos true o false
-              const isDisabled = !hasBanner;
-
-              return (
-                <div
-                  key={movie._id}
-                  className={`${estilos.movieCardWrap} ${
-                    isDisabled ? estilos.movieCardWrapDisabled : ""
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className={`${estilos.movieCard} ${
-                      isDisabled ? estilos.movieCardDisabled : ""
-                    }`}
-                    onClick={() => toggleMovie(movie._id)}
-                    disabled={isDisabled}
-                    title={
-                      isDisabled
-                        ? "Falta imagen ancha (banner MVP)"
-                        : "Añadir a MVP"
-                    }
-                  >
-                    <div className={estilos.posterWrapper}>
-                      {movie.posterUrl ? (
-                        <img
-                          src={movie.posterUrl}
-                          alt={movie.title}
-                          className={estilos.poster}
-                        />
-                      ) : (
-                        <div className={estilos.posterPlaceholder}>
-                          Sin póster
-                        </div>
-                      )}
-                    </div>
-
-                    <div className={estilos.movieInfo}>
-                      <h3 className={estilos.movieTitle}>{movie.title}</h3>
-
-                      {isDisabled && (
-                        <span className={estilos.missingBadge}>
-                          Falta imagen ancha
-                        </span>
-                      )}
-                    </div>
-                  </button>
-
-                  {isDisabled && (
-                    <button
-                      type="button"
-                      className={estilos.addBannerBtn}
-                      onClick={() => goEditBanner(movie)}
-                    >
-                      Añadir banner
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    </div>
+                      </article>
+                    ))}
+                  </div>
+                ) : <div className={ui.panel}><Notice>{empty}</Notice></div>}
+              </section>
+            );
+          })}
+        {loading && <span className={ui.srOnly} role="status">Cargando películas destacadas…</span>}
+      </div>
+    </>
   );
 }

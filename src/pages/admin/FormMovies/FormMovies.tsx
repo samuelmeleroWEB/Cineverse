@@ -1,14 +1,55 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import type { Movie } from "../../../components/MoviePresentation/types";
 import { createMovie, updateMovie } from "../../../services/movies.services";
 import { uploadImage } from "../../../services/uploadservices";
+import { FilmImage, Notice, PageHeading } from "../AdminUI";
+import ui from "../AdminUI.module.css";
 import styles from "./FormMovies.module.css";
 
 type ImageMode = "url" | "file"; // url externa o archivo
 
+type EditableMovie = Pick<Movie, "_id"> & {
+  [Field in Exclude<keyof Movie, "_id">]?: Movie[Field] | null;
+};
+
+function isEditableMovie(value: unknown): value is EditableMovie {
+  return typeof value === "object" && value !== null
+    && "_id" in value && typeof value._id === "string"
+    && (!("title" in value) || value.title == null || typeof value.title === "string")
+    && (!("description" in value) || value.description == null || typeof value.description === "string")
+    && (!("duration" in value) || value.duration == null || typeof value.duration === "number")
+    && (!("genre" in value) || value.genre == null || typeof value.genre === "string")
+    && (!("ageRating" in value) || value.ageRating == null || typeof value.ageRating === "string")
+    && (!("posterUrl" in value) || value.posterUrl == null || typeof value.posterUrl === "string")
+    && (!("releaseDate" in value) || value.releaseDate == null || typeof value.releaseDate === "string")
+    && (!("mvpImageUrl" in value) || value.mvpImageUrl == null || typeof value.mvpImageUrl === "string");
+}
+
+type ImageSelection = { file: File; preview: string };
+
+function readImageSelection(input: HTMLInputElement): ImageSelection | null {
+  const file = input.files?.[0];
+  return file ? { file, preview: URL.createObjectURL(file) } : null;
+}
+
+function useImageSelection() {
+  const [image, setImage] = useState<ImageSelection | null>(null);
+  const preview = image?.preview;
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+  return [image, setImage] as const;
+}
+
 export function FormMovies() {
   const location = useLocation();
-  const movieToEdit = (location.state as any)?.movie;
+  const routeState: unknown = location.state;
+  const routeMovie = typeof routeState === "object" && routeState !== null && "movie" in routeState
+    ? routeState.movie
+    : undefined;
+  const movieToEdit = isEditableMovie(routeMovie) ? routeMovie : null;
+  const [previousMovie, setPreviousMovie] = useState<EditableMovie | null>(null);
 // Un solo componente para crear y editar
 
 
@@ -27,16 +68,17 @@ export function FormMovies() {
 
   // PÓSTER (vertical) // obligatorio
   const [posterMode, setPosterMode] = useState<ImageMode>("url");
-  const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [posterImage, setPosterImage] = useImageSelection();
 
   // IMAGEN MVP (horizontal) // opcional
   const [mvpMode, setMvpMode] = useState<ImageMode>("url");
-  const [mvpFile, setMvpFile] = useState<File | null>(null);
+  const [mvpImage, setMvpImage] = useImageSelection();
 // loaders
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 // editar pelicula
-  useEffect(() => {
+  if (previousMovie !== movieToEdit) {
+    setPreviousMovie(movieToEdit);
     if (movieToEdit) { // si existe
       setForm({
         _id: movieToEdit._id,
@@ -51,14 +93,11 @@ export function FormMovies() {
       });
 
       setPosterMode("url");
-      setPosterFile(null);
+      setPosterImage(null);
       setMvpMode("url");
-      setMvpFile(null);
+      setMvpImage(null);
     }
-  }, [movieToEdit]);
-
-
-
+  }
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -69,13 +108,11 @@ export function FormMovies() {
   }
 // Guardan el arvhivo seleccionado
   function handlePosterFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null;
-    setPosterFile(file);
+    setPosterImage(readImageSelection(e.target));
   }
 
   function handleMvpFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] ?? null;
-    setMvpFile(file);
+    setMvpImage(readImageSelection(e.target));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -88,12 +125,12 @@ export function FormMovies() {
       let finalPosterUrl = form.posterUrl;
 
       if (posterMode === "file") {
-        if (!posterFile) {
+        if (!posterImage) {
           setMessage("❌ Selecciona un archivo de póster.");
           setLoading(false);
           return;
         }
-        const resp = await uploadImage(posterFile);
+        const resp = await uploadImage(posterImage.file);
         finalPosterUrl = resp.url;
       } else {
         if (!form.posterUrl.trim()) {
@@ -107,12 +144,12 @@ export function FormMovies() {
       let finalMvpImageUrl = form.mvpImageUrl;
 
       if (mvpMode === "file") {
-        if (!mvpFile) {
+        if (!mvpImage) {
           setMessage("❌ Selecciona un archivo para el banner MVP o cambia a URL.");
           setLoading(false);
           return;
         }
-        const respMvp = await uploadImage(mvpFile);
+        const respMvp = await uploadImage(mvpImage.file);
         finalMvpImageUrl = respMvp.url;
       }
 
@@ -148,218 +185,87 @@ export function FormMovies() {
         releaseDate: "",
         mvpImageUrl: "",
       });
-      setPosterFile(null);
+      setPosterImage(null);
       setPosterMode("url");
-      setMvpFile(null);
+      setMvpImage(null);
       setMvpMode("url");
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setMessage(err.message || "❌ Error al guardar la película");
+      setMessage((err instanceof Error && err.message) || "❌ Error al guardar la película");
     } finally {
       setLoading(false);
     }
   }
 
+  const artwork = [
+    {
+      title: "Póster", name: "posterUrl", mode: posterMode, setMode: setPosterMode,
+      url: form.posterUrl, onFileChange: handlePosterFileChange, preview: posterImage?.preview, wide: false,
+    },
+    {
+      title: "Banner de destacadas", name: "mvpImageUrl", mode: mvpMode, setMode: setMvpMode,
+      url: form.mvpImageUrl, onFileChange: handleMvpFileChange, preview: mvpImage?.preview, wide: true,
+    },
+  ];
+
   return (
-    <div className={styles.admin}>
-      <h1>Formulario</h1>
-      <h2>{form._id ? "Editar película" : "Añadir nueva película"}</h2>
-
-      <form className={styles.form} onSubmit={handleSubmit}>
-        <input
-          type="text"
-          name="title"
-          placeholder="Título"
-          value={form.title}
-          onChange={handleChange}
-          required
-        />
-
-        <textarea
-          name="description"
-          placeholder="Descripción"
-          value={form.description}
-          onChange={handleChange}
-          required
-        />
-
-        <input
-          type="number"
-          name="duration"
-          placeholder="Duración (minutos)"
-          value={form.duration}
-          onChange={handleChange}
-          required
-        />
-
-        <input
-          type="text"
-          name="genre"
-          placeholder="Género"
-          value={form.genre}
-          onChange={handleChange}
-          required
-        />
-
-        <input
-          type="text"
-          name="ageRating"
-          placeholder="Clasificación por edad (ej: +13)"
-          value={form.ageRating}
-          onChange={handleChange}
-          required
-        />
-
-        {/* === PÓSTER VERTICAL === */}
-        <div className={styles.posterField}>
-          <label className={styles.posterLabel}>Póster (vertical)</label>
-
-          <div className={styles.posterModeToggle}>
-            <button
-              type="button"
-              className={
-                posterMode === "url"
-                  ? styles.posterModeButtonActive
-                  : styles.posterModeButton
-              }
-              onClick={() => setPosterMode("url")}
-            >
-              URL externa
-            </button>
-            <button
-              type="button"
-              className={
-                posterMode === "file"
-                  ? styles.posterModeButtonActive
-                  : styles.posterModeButton
-              }
-              onClick={() => setPosterMode("file")}
-            >
-              Subir archivo
-            </button>
+    <>
+      <PageHeading title={form._id ? "Editar película" : "Añadir película"} />
+      <form className={ui.stack} onSubmit={handleSubmit} aria-busy={loading}>
+        <section className={ui.panel}>
+          <header className={ui.panelHeader}><h2>Ficha de la película</h2></header>
+          <div className={ui.formGrid}>
+            <label className={ui.field}>Título
+              <input type="text" name="title" value={form.title} onChange={handleChange} required />
+            </label>
+            <label className={ui.field}>Género
+              <input type="text" name="genre" value={form.genre} onChange={handleChange} required />
+            </label>
+            <label className={`${ui.field} ${ui.spanAll}`}>Descripción
+              <textarea name="description" value={form.description} onChange={handleChange} required />
+            </label>
+            <label className={ui.field}>Duración (minutos)
+              <input type="number" name="duration" value={form.duration} onChange={handleChange} required />
+            </label>
+            <label className={ui.field}>Clasificación por edad
+              <input type="text" name="ageRating" placeholder="+13" value={form.ageRating} onChange={handleChange} required />
+            </label>
+            <label className={ui.field}>Fecha de estreno
+              <input type="date" name="releaseDate" value={form.releaseDate} onChange={handleChange} required />
+            </label>
           </div>
-
-          {posterMode === "url" && (
-            <input
-              type="text"
-              name="posterUrl"
-              placeholder="URL del póster"
-              value={form.posterUrl}
-              onChange={handleChange}
-              required
-            />
-          )}
-
-          {posterMode === "file" && (
-            <input type="file" accept="image/*" onChange={handlePosterFileChange} />
-          )}
-
-          <div className={styles.posterPreviewWrapper}>
-            {posterMode === "url" && form.posterUrl && (
-              <img
-                src={form.posterUrl}
-                alt="Previsualización póster"
-                className={styles.posterPreview}
-              />
-            )}
-
-            {posterMode === "file" && posterFile && (
-              <img
-                src={URL.createObjectURL(posterFile)}
-                alt="Previsualización póster"
-                className={styles.posterPreview}
-              />
-            )}
+        </section>
+        <section className={ui.panel}>
+          <header className={ui.panelHeader}><h2>Imágenes</h2></header>
+          <div className={ui.formGrid}>
+            {artwork.map(({ title, name, mode, setMode, url, onFileChange, preview, wide }) => (
+              <fieldset className={styles.artworkField} key={name}>
+                <legend>{title}</legend>
+                <p>{wide ? "Necesario para destacar la película en el carrusel de inicio." : "Imagen vertical obligatoria."}</p>
+                <div className={styles.mode}>
+                  <button type="button" className={ui.button} aria-pressed={mode === "url"} onClick={() => setMode("url")}>URL externa</button>
+                  <button type="button" className={ui.button} aria-pressed={mode === "file"} onClick={() => setMode("file")}>Subir archivo</button>
+                </div>
+                <label className={ui.field}>
+                  {mode === "url" ? "URL de la imagen" : "Archivo de imagen"}
+                  {mode === "url"
+                    ? <input type="text" name={name} value={url} onChange={handleChange} required={!wide} />
+                    : <input type="file" accept="image/*" onChange={onFileChange} />}
+                </label>
+                <div className={wide ? styles.bannerPreview : styles.posterPreview}>
+                  <FilmImage src={mode === "url" ? url : preview} wide={wide} />
+                </div>
+              </fieldset>
+            ))}
           </div>
+        </section>
+        <div className={ui.formFooter}>
+          <button type="submit" className={ui.primary} disabled={loading}>
+            {loading ? "Guardando…" : form._id ? "Actualizar película" : "Añadir película"}
+          </button>
+          {message && <Notice error={!message.startsWith("✅")} success={message.startsWith("✅")}>{message.replace(/^[✅❌]\s*/, "")}</Notice>}
         </div>
-
-        {/* === IMAGEN MVP HORIZONTAL === */}
-        <div className={styles.posterField}>
-          <label className={styles.posterLabel}>
-            Foto formato MVP (banner horizontal)
-          </label>
-
-          <div className={styles.posterModeToggle}>
-            <button
-              type="button"
-              className={
-                mvpMode === "url"
-                  ? styles.posterModeButtonActive
-                  : styles.posterModeButton
-              }
-              onClick={() => setMvpMode("url")}
-            >
-              URL externa
-            </button>
-            <button
-              type="button"
-              className={
-                mvpMode === "file"
-                  ? styles.posterModeButtonActive
-                  : styles.posterModeButton
-              }
-              onClick={() => setMvpMode("file")}
-            >
-              Subir archivo
-            </button>
-          </div>
-
-          {mvpMode === "url" && (
-            <input
-              type="text"
-              name="mvpImageUrl"
-              placeholder="URL imagen horizontal (ej: 1920x1080)"
-              value={form.mvpImageUrl}
-              onChange={handleChange}
-            />
-          )}
-
-          {mvpMode === "file" && (
-            <input type="file" accept="image/*" onChange={handleMvpFileChange} />
-          )}
-
-          <p className={styles.fieldHint}>
-            Opcional. Pero para poder seleccionar esta película en “MVP Películas”
-            necesitarás rellenar este banner horizontal.
-          </p>
-
-          <div className={styles.posterPreviewWrapper}>
-            {mvpMode === "url" && form.mvpImageUrl && (
-              <img
-                src={form.mvpImageUrl}
-                alt="Previsualización imagen MVP"
-                className={styles.posterPreview}
-              />
-            )}
-
-            {mvpMode === "file" && mvpFile && (
-              <img
-                src={URL.createObjectURL(mvpFile)}
-                alt="Previsualización imagen MVP"
-                className={styles.posterPreview}
-              />
-            )}
-          </div>
-        </div>
-
-        <input
-          type="date"
-          name="releaseDate"
-          value={form.releaseDate}
-          onChange={handleChange}
-          required
-        />
-
-        <button type="submit" disabled={loading}>
-          {loading
-            ? "Guardando..."
-            : form._id
-            ? "Actualizar película"
-            : "Añadir película"}
-        </button>
       </form>
-
-      {message && <p className={styles.message}>{message}</p>}
-    </div>
+    </>
   );
 }

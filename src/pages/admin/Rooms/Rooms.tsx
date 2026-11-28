@@ -1,7 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import styles from "./Rooms.module.css";
+import { AdminTable, PageHeading } from "../AdminUI";
+import styles from "../AdminUI.module.css";
 import { getRooms } from "../../../services/rooms.services";
 
 
@@ -13,9 +13,10 @@ interface Room {
   cols: number;
 }
 
-export default function  Rooms () {
+export default function Rooms() {
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const navigate = useNavigate();
 
   async function loadRooms() {
@@ -24,6 +25,7 @@ export default function  Rooms () {
       const data = await getRooms();
       setRooms(data);
     } catch (err) {
+      setError(true);
       console.error("Error cargando salas:", err);
     } finally {
       setLoading(false);
@@ -40,54 +42,22 @@ export default function  Rooms () {
     navigate("/admin/rooms/new");
   }
 
-
- 
-
   return (
-    <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <h2 className={styles.heading}>Salas</h2>
-        <button className={styles.addButton} onClick={handleAdd}>
-          + Añadir sala
-        </button>
-      </div>
-
-      {loading && <p>Cargando salas...</p>}
-
-      {!loading && (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Capacidad</th>
-                <th>Filas</th>
-                <th>Columnas</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rooms.map((room) => (
-                <tr key={room._id}>
-                  <td>{room.name}</td>
-                  <td>{room.capacity} personas</td>
-                  <td>{room.rows}</td>
-                  <td>{room.cols}</td>
-              
-                </tr>
-              ))}
-
-              {rooms.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: "center" }}>
-                    No hay salas todavía.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    <>
+      <PageHeading title="Salas" description="Consulta el aforo y la distribución de cada sala."
+        action={<button className={styles.primary} onClick={handleAdd}>+ Añadir sala</button>} />
+      <AdminTable label="Salas" minWidth={385} loading={loading} error={error ? "No se pudieron cargar las salas." : undefined}
+        empty={!rooms.length ? "Todavía no hay salas." : undefined}
+        columns={[{ label: "Sala", width: "42%" }, { label: "Capacidad" }, { label: "Filas" }, { label: "Columnas" }]}>
+        {rooms.map((room) => (
+          <tr key={room._id}>
+            <td>{room.name}</td>
+            <td>{room.capacity} personas</td>
+            <td>{room.rows}</td>
+            <td>{room.cols}</td>
+          </tr>
+        ))}
+      </AdminTable>
+    </>
   );
-};
+}

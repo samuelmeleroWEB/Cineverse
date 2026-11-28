@@ -1,18 +1,20 @@
 import { useEffect, useState, type FormEvent,  } from "react";
-import styles from "./Sessions.module.css";
+import { AdminTable, PageHeading } from "../AdminUI";
+import styles from "../AdminUI.module.css";
 import { getSessions } from "../../../services/sessions.services";
 
 interface Session {
   _id: string;
-  movie: any;       // usas movie.title
-  room: any;        // usas room.name
+  movie?: { title?: string | null } | null;
+  room?: { name?: string | null } | null;
   startTime: string | number;
   basePrice: number;
 }
 
 export default function Sessions() {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   //  estados para el buscador
   const [inputTerm, setInputTerm] = useState("");
@@ -40,6 +42,7 @@ export default function Sessions() {
 
       setSessions(upcomingSessions);
     } catch (err) {
+      setError(true);
       console.error("Error cargando sesiones:", err);
     } finally {
       setLoading(false);
@@ -93,89 +96,35 @@ export default function Sessions() {
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <h2 className={styles.heading}>Sesiones</h2>
-
-        {/*  Buscador simple */}
-        <form
-          onSubmit={handleSearchSubmit}
-          className={styles.searchForm}
-        >
-          <input
-            type="text"
-            placeholder="Buscar por película, sala, fecha..."
-            value={inputTerm}
-            onChange={(e) => setInputTerm(e.target.value)}
-            className={styles.searchInput}
-          />
-          <button
-            type="submit"
-            className={styles.searchButton}
-          >
-            Buscar
-          </button>
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className={styles.clearButton}
-            >
-              X
-            </button>
-          )}
+    <>
+      <PageHeading title="Sesiones" description="Consulta la programación de las próximas proyecciones." />
+      <div className={styles.stack}>
+        <form onSubmit={handleSearchSubmit} className={styles.search} role="search" aria-label="Buscar sesiones">
+          <input type="text" aria-label="Película, sala, fecha u hora" placeholder="Película, sala, fecha u hora"
+            value={inputTerm} onChange={(e) => setInputTerm(e.target.value)} className={styles.control} />
+          <button type="submit" className={styles.button}>Buscar</button>
+          {searchTerm && <button type="button" onClick={handleClearSearch} className={styles.button}>Limpiar</button>}
         </form>
-      </div>
-
-      {loading && <p>Cargando sesiones...</p>}
-
-      {!loading && (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Película</th>
-                <th>Sala</th>
-                <th>Fecha y hora</th>
-                <th>Precio</th>
-                <th></th>
+        <AdminTable label="Sesiones" minWidth={550} loading={loading} error={error ? "No se pudieron cargar las sesiones." : undefined}
+          empty={!filteredSessions.length ? (sessions.length ? "No hay sesiones que coincidan con la búsqueda." : "No hay sesiones futuras.") : undefined}
+          columns={[{ label: "Película", width: "38%" }, { label: "Sala" }, { label: "Fecha y hora", width: "158px" }, { label: "Precio" }]}>
+          {filteredSessions.map((session) => {
+            const start = new Date(session.startTime);
+            return (
+              <tr key={session._id}>
+                <td>{session.movie?.title}</td>
+                <td>{session.room?.name}</td>
+                <td><time dateTime={start.toISOString()}>
+                  {start.toLocaleDateString("es-ES", { year: "numeric", month: "2-digit", day: "2-digit" })}
+                  {" · "}
+                  <strong>{start.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</strong>
+                </time></td>
+                <td>{session.basePrice} €</td>
               </tr>
-            </thead>
-            <tbody>
-              {filteredSessions.map((session) => (
-                <tr key={session._id}>
-                  <td>{session.movie.title}</td>
-                  <td>{session.room.name}</td>
-                  <td>
-                    {new Date(session.startTime).toLocaleDateString("es-ES", {
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                    })}
-                    {" - "}
-                    {new Date(session.startTime).toLocaleTimeString("es-ES", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </td>
-                  <td>{session.basePrice}</td>
-                  <td></td>
-                </tr>
-              ))}
-
-              {filteredSessions.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: "center" }}>
-                    {sessions.length === 0
-                      ? "No hay sesiones futuras."
-                      : "No hay sesiones que coincidan con la búsqueda."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+            );
+          })}
+        </AdminTable>
+      </div>
+    </>
   );
 }

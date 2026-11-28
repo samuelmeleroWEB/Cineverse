@@ -1,64 +1,53 @@
 import { useEffect, useState } from "react";
-import styles from "./Users.module.css";
 import { getUsers } from "../../../services/users.services";
+import { AdminTable, PageHeading } from "../AdminUI";
+import styles from "../AdminUI.module.css";
 
 interface User {
   id: string;
-  email: string;       
-  role: string;       
+  email: string;
+  role: string;
   createdAt: string;
 }
-export const Users = () => {
-  // useState para almacenar usuarios
+
+export function Users() {
   const [users, setUsers] = useState<User[]>([]);
- 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
   useEffect(() => {
-     async function obtenerUsers() {
-    const response = await getUsers();
-    setUsers(response);
-  }
-    obtenerUsers();
+    async function loadUsers() {
+      try {
+        setUsers(await getUsers());
+      } catch (err) {
+        console.error("Error cargando usuarios:", err);
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadUsers();
   }, []);
 
-
   return (
-    <div className={styles.container}>
-      <h2 className={styles.heading}>Usuarios</h2>
-
-      <div className={styles.tableWrapper}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Rol</th>
-              <th>Alta</th>
-              <th></th>
+    <>
+      <PageHeading title="Usuarios" description="Consulta las cuentas registradas y sus roles." />
+      <AdminTable label="Usuarios" minWidth={360} loading={loading} error={error ? "No se pudieron cargar los usuarios." : undefined}
+        empty={!users.length ? "Todavía no hay usuarios." : undefined}
+        columns={[{ label: "Correo electrónico", width: "45%" }, { label: "Rol" }, { label: "Alta", width: "109px" }]}>
+        {users.map((user) => {
+          const date = new Date(user.createdAt);
+          return (
+            <tr key={user.id}>
+              <td>{user.email}</td>
+              <td><span className={user.role === "admin" ? styles.adminBadge : styles.badge}>{user.role}</span></td>
+              <td>{Number.isNaN(date.getTime()) ? user.createdAt : (
+                <time dateTime={date.toISOString()}>{date.toLocaleDateString("es-ES")}</time>
+              )}</td>
             </tr>
-          </thead>
-
-          <tbody>
-            {users.map((user) => (
-              <tr key={user.id}>
-                <td>{user.email}</td>
-                <td>
-                  <span
-                    className={
-                      user.role === "admin" ? styles.roleAdmin : styles.roleUser
-                    }
-                  >
-                    {user.role}
-                  </span>
-                </td>
-                <td>{user.createdAt}</td>
-                <td className={styles.actionsCell}>
-                  <button className={styles.actionBtn}>Editar</button>
-                  <button className={styles.actionBtnDanger}>Bloquear</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          );
+        })}
+      </AdminTable>
+    </>
   );
-};
+}

@@ -1,5 +1,6 @@
 import {  useState } from "react";
-import styles from "./FormRooms.module.css";
+import { Notice, PageHeading } from "../AdminUI";
+import styles from "../AdminUI.module.css";
 import { addRoom } from "../../../services/rooms.services";
 
 export function FormRooms() {
@@ -38,46 +39,32 @@ export function FormRooms() {
         name: "",
         capacity: 100, 
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setMessage(err.message || "❌ Error al guardar la sala");
+      setMessage((err instanceof Error && err.message) || "❌ Error al guardar la sala");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className={styles.admin}>
-      <h1>Formulario</h1>
-      <h2>Añadir nueva sala</h2>
-
-      <form className={styles.form} onSubmit={handleSubmit}>
-        <input
-          type="text"
-          name="name"
-          placeholder="Nombre"
-          value={form.name}
-          onChange={handleChange}
-          required
-        />
-
-        <input
-          type="number"
-          name="capacity"
-          placeholder="Capacidad..."
-          value={form.capacity}
-          onChange={handleChange}
-          required
-        />
-
-        <button type="submit" disabled={loading}>
-          {loading
-            ? "Guardando..."
-            : "Añadir sala"}
-        </button>
-      </form>
-
-      {message && <p className={styles.message}>{message}</p>}
-    </div>
+    <>
+      <PageHeading title="Añadir sala" />
+      <section className={styles.panel}>
+        <header className={styles.panelHeader}><h2>Datos de la sala</h2></header>
+        <form className={styles.formGrid} onSubmit={handleSubmit} aria-busy={loading}>
+          <label className={styles.field}>Nombre
+            <input type="text" name="name" value={form.name} onChange={handleChange} required />
+          </label>
+          <label className={styles.field}>Capacidad
+            <input type="number" name="capacity" value={form.capacity} onChange={handleChange} required />
+          </label>
+          <div className={styles.formFooter}>
+            <button className={styles.primary} type="submit" disabled={loading}>{loading ? "Guardando…" : "Añadir sala"}</button>
+            {message && <Notice error={!message.startsWith("✅")} success={message.startsWith("✅")}>{message.replace(/^[✅❌]\s*/, "")}</Notice>}
+          </div>
+        </form>
+      </section>
+    </>
   );
 }

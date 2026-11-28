@@ -1,7 +1,7 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import styles from "./Movies.module.css";
+import { AdminTable, PageHeading, FilmImage, Notice } from "../AdminUI";
+import styles from "../AdminUI.module.css";
 import { getMovies, deleteMovie } from "../../../services/movies.services";
 
 interface Movie {
@@ -17,8 +17,12 @@ interface Movie {
 
 export const Movies = () => {
   const [movies, setMovies] = useState<Movie[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const navigate = useNavigate();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [pendingMovie, setPendingMovie] = useState<Movie | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
 
   async function loadMovies() {
     try {
@@ -26,6 +30,7 @@ export const Movies = () => {
       const data = await getMovies();
       setMovies(data);
     } catch (err) {
+      setError(true);
       console.error("Error cargando películas:", err);
     } finally {
       setLoading(false);
@@ -35,8 +40,6 @@ export const Movies = () => {
     loadMovies();
   }, []);
 
-
-  
   function handleAdd() {
     // formulario vacío
     navigate("/admin/movies/new");
@@ -47,85 +50,57 @@ export const Movies = () => {
     navigate("/admin/movies/edit", { state: { movie } });
   }
 
-  async function handleDelete(id: string) {
-    const ok = window.confirm("¿Seguro que quieres eliminar esta película?");
-    if (!ok) return;
+  async function handleDelete(movie: Movie) {
+    setDeleteError(false);
 
     try {
-      await deleteMovie(id);
-      setMovies((prev) => prev.filter((m) => m._id !== id));
+      await deleteMovie(movie._id);
+      setMovies((prev) => prev.filter((m) => m._id !== movie._id));
     } catch (err) {
       console.error("Error eliminando película:", err);
-      alert("Error al eliminar la película");
+      setDeleteError(true);
     }
   }
-function handleSessions(movie: Movie) {
+  function handleSessions(movie: Movie) {
     navigate(`/admin/movies/${movie._id}/sessions`);
   }
   return (
-    <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <h2 className={styles.heading}>Películas</h2>
-        <button className={styles.addButton} onClick={handleAdd}>
-          + Añadir película
-        </button>
-      </div>
-
-      {loading && <p>Cargando películas...</p>}
-
-      {!loading && (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Título</th>
-                <th>Duración</th>
-                <th>Género</th>
-                <th>Edad</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {movies.map((movie) => (
-                <tr key={movie._id}>
-                  <td>{movie.title}</td>
-                  <td>{movie.duration} min</td>
-                  <td>{movie.genre}</td>
-                  <td>{movie.ageRating}</td>
-                  <td className={styles.actionsCell}>
-                    <button
-                      className={styles.actionBtn}
-                      onClick={() => handleEdit(movie)}
-                    >
-                      Editar
-                    </button>
-                     <button
-      className={styles.actionBtn}
-      onClick={() => handleSessions(movie)}
-    >
-      Sesiones
-    </button>
-                    <button
-                      className={styles.actionBtnDanger}
-                      onClick={() => handleDelete(movie._id)}
-                    >
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {movies.length === 0 && !loading && (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: "center" }}>
-                    No hay películas todavía.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    <>
+      <PageHeading title="Películas" description="Gestiona el catálogo y la programación de cada título."
+        action={<button className={styles.primary} onClick={handleAdd}>+ Añadir película</button>} />
+      {deleteError && <Notice error>No se pudo eliminar la película.</Notice>}
+      <AdminTable label="Películas" minWidth={740} loading={loading} error={error ? "No se pudieron cargar las películas." : undefined}
+        empty={!movies.length ? "Todavía no hay películas en el catálogo." : undefined}
+        columns={[
+          { label: "Película", width: "34%", kind: "poster" }, { label: "Duración" },
+          { label: "Género" }, { label: "Edad" }, { label: "Acciones", width: "258px", kind: "actions" },
+        ]}
+      >
+        {movies.map((movie) => (
+          <tr key={movie._id}>
+            <td><div className={styles.identity}><FilmImage src={movie.posterUrl} /><strong>{movie.title}</strong></div></td>
+            <td>{movie.duration} min</td>
+            <td>{movie.genre}</td>
+            <td>{movie.ageRating && <span className={styles.badge}>{movie.ageRating}</span>}</td>
+            <td><div className={styles.actions}>
+              <button className={styles.button} onClick={() => handleEdit(movie)}>Editar</button>
+              <button className={styles.button} onClick={() => handleSessions(movie)}>Sesiones</button>
+              <button className={styles.danger} onClick={() => { setPendingMovie(movie); dialog.current?.showModal(); }}>Eliminar</button>
+            </div></td>
+          </tr>
+        ))}
+      </AdminTable>
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby="delete-movie-title"
+        aria-describedby="delete-movie-description" onClose={() => setPendingMovie(null)}>
+        <h2 id="delete-movie-title">Eliminar película</h2>
+        <p id="delete-movie-description">¿Quieres eliminar «{pendingMovie?.title}» del catálogo?</p>
+        <form method="dialog" className={styles.dialogActions}>
+          <button className={styles.button} autoFocus>Cancelar</button>
+          <button className={styles.danger} onClick={() => { if (pendingMovie) void handleDelete(pendingMovie); }}>
+            Eliminar
+          </button>
+        </form>
+      </dialog>
+    </>
   );
 };
