@@ -1,143 +1,117 @@
 import { useEffect, useState } from "react";
+import { HiOutlineTicket } from "react-icons/hi";
 import { getMyBookings, type Booking } from "../../../services/booking.services";
+import presentation from "../../../components/MoviePresentation/MoviePresentation.module.css";
 import styles from "./MyBookings.module.css";
-import loaderStyles from "../../../components/DayCarousel/DayCarousel.module.css";
+
+const sessionFormat = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+});
+const bookingFormat = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+});
+
+function BookingDate({ date }: { date: string }) {
+  const value = new Date(date);
+  return Number.isNaN(value.getTime())
+    ? "Fecha no disponible"
+    : <time dateTime={date}>{bookingFormat.format(value)}</time>;
+}
+
+function BookingTicket({ booking }: { booking?: Booking }) {
+  const placeholder = <span className={`${presentation.skeleton} ${styles.placeholder}`} />;
+  const session = booking?.sessionDateTime;
+  const menus = booking?.menus;
+
+  return (
+    <article className={styles.ticket} aria-hidden={booking ? undefined : true}>
+      <div className={styles.ticketBody}>
+        <p className={styles.status}>{booking ? "Próxima sesión" : placeholder}</p>
+        <h2>{booking ? booking.movieTitle : placeholder}</h2>
+        <dl className={styles.details}>
+          <div>
+            <dt>Sesión</dt>
+            <dd>{booking && session ? <time dateTime={session}>{sessionFormat.format(new Date(session))}</time> : placeholder}</dd>
+          </div>
+          <div>
+            <dt>Sala</dt>
+            <dd>{booking ? booking.roomName : placeholder}</dd>
+          </div>
+          <div>
+            <dt>Butacas</dt>
+            <dd>{booking ? booking.seats?.join(", ") || "No especificadas" : placeholder}</dd>
+          </div>
+          {menus && menus.length > 0 && (
+            <div className={styles.menus}>
+              <dt>Menús</dt>
+              <dd>{menus.map((menu) => `${menu.name} × ${menu.quantity ?? 1}`).join(" · ")}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <div className={styles.stub}>
+        <HiOutlineTicket aria-hidden="true" />
+        <dl>
+          <dt>Fecha de reserva</dt>
+          <dd>{booking ? <BookingDate date={booking.createdAt} /> : placeholder}</dd>
+        </dl>
+      </div>
+    </article>
+  );
+}
 
 export default function MyBookings() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     (async () => {
       try {
         const data = await getMyBookings();
-        // console.log("BOOKINGS DESDE BACK:", data);
-
-        const now = new Date();
-
-        //   dejamos reservas cuya sesión aún no ha pasado
-        // si data existe usa data, si no usa []
+        const now = Date.now();
         const upcoming = (data ?? [])
-          .filter((b) => { // solo reservas futuras
-            if (!b.sessionDateTime) return false; // recorremos cada reserva
-            const sessionDate = new Date(b.sessionDateTime); // convierte la fecha en un objeto date
-            return sessionDate.getTime() >= now.getTime(); // si es mayor que la fecha actual se mantiene, si no se elimina
-          })
-          .sort( // ordenar
-            (a, b) =>
-              new Date(a.sessionDateTime ?? 0).getTime() - // si la ficha existe se convierte, sino usa 0 para no romper
-              new Date(b.sessionDateTime ?? 0).getTime()
-          );
-
-        setBookings(upcoming);
-      } catch (err) {
-        console.error(err);
-        setError("Error al cargar tus reservas.");
+          .filter((booking) => booking.sessionDateTime && new Date(booking.sessionDateTime).getTime() >= now)
+          .sort((a, b) =>
+            new Date(a.sessionDateTime ?? 0).getTime() - new Date(b.sessionDateTime ?? 0).getTime());
+        if (active) setBookings(upcoming);
+      } catch {
+        if (active) setError(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     })();
+
+    return () => { active = false; };
   }, []);
 
-  //  Mientras carga
-  if (loading) {
-    return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Mis reservas</h1>
-
-        <div className={loaderStyles.loaderWrapper}>
-          <div className={loaderStyles.loader}></div>
-          <p className={loaderStyles.loaderText}>
-            Cargando tus reservas...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  //  Error
-  if (error) {
-    return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Mis reservas</h1>
-        <p>{error}</p>
-      </div>
-    );
-  }
-
-  //  Sin reservas
-  if (!bookings || bookings.length === 0) {
-    return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Mis reservas</h1>
-        <p>Todavía no tienes reservas.</p>
-      </div>
-    );
-  }
-
-  //  Lista de reservas
   return (
     <div className={styles.page}>
-      <h1 className={styles.title}>Mis reservas</h1>
+      <header className={styles.header}>
+        <h1>Mis reservas</h1>
+        <p>Consulta tus entradas para las próximas sesiones.</p>
+      </header>
 
-      <div className={styles.list}>
-        {bookings.map((booking, index) => (
-          <div key={booking.id ?? index} className={styles.card}>
-            <div className={styles.cardHeader}>
-              <span className={styles.badge}>Reserva #{index + 1}</span>
-              <span className={styles.date}>
-                {new Date(booking.createdAt).toLocaleString("es-ES")}
-              </span>
-            </div>
-
-            <div className={styles.cardBody}>
-              <div className={styles.row}>
-                <span className={styles.label}>Película</span>
-                <span className={styles.value}>{booking.movieTitle}</span>
-              </div>
-
-              <div className={styles.row}>
-                <span className={styles.label}>Sesión</span>
-                <span className={styles.value}>
-                  {booking.sessionDateTime &&
-                    new Date(booking.sessionDateTime).toLocaleString("es-ES", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}{" "}
-                  · {booking.roomName}
-                </span>
-              </div>
-
-              <div className={styles.row}>
-                <span className={styles.label}>Butacas</span>
-                <span className={styles.value}>
-                  {booking.seats?.length
-                    ? booking.seats.join(", ")
-                    : "No especificadas"}
-                </span>
-              </div>
-
-              {/*  Menús asociados a la reserva */}
-              {booking.menus && booking.menus.length > 0 && (
-                <div className={styles.row}>
-                  <span className={styles.label}>Menús</span>
-                  <span className={styles.value}>
-                    {booking.menus
-                      .map(
-                        (m) =>
-                          `${m.name} x${m.quantity ?? 1}`
-                      )
-                      .join(" · ")}
-                  </span>
-                </div>
-              )}
-            </div>
+      <p className={presentation.visuallyHidden} role="status">{loading ? "Cargando tus reservas…" : ""}</p>
+      <section className={styles.list} aria-label="Próximas reservas" aria-busy={loading}>
+        {loading ? <BookingTicket /> : error ? (
+          <div className={styles.message} role="alert">
+            <HiOutlineTicket aria-hidden="true" />
+            <h2>No se han podido cargar tus reservas</h2>
+            <p>Si tu sesión ha caducado, vuelve a iniciar sesión y recarga esta página.</p>
           </div>
-        ))}
-      </div>
+        ) : bookings.length ? (
+          bookings.map((booking, index) => <BookingTicket key={booking.id ?? index} booking={booking} />)
+        ) : (
+          <div className={styles.message}>
+            <HiOutlineTicket aria-hidden="true" />
+            <h2>No tienes próximas reservas</h2>
+            <p>Aquí aparecerán tus entradas para las sesiones pendientes.</p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

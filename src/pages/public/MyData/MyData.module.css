@@ -1,86 +1,46 @@
-
 .page {
-  min-height: calc(100vh - 50px); /* deja respirar al footer */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  padding: 1rem 1.5rem;
+  width: min(100%, 72rem);
+  min-height: 70dvh;
+  margin-inline: auto;
+  padding: clamp(2rem, 5vw, 4.75rem) var(--cv-gutter) clamp(3rem, 6vw, 6rem);
+  color: var(--cv-text);
+  font: 400 1rem/1.55 var(--cv-font);
+  overflow-wrap: anywhere;
 }
 
+.header { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+.header h1 { font: 400 clamp(2.15rem, 1.45rem + 3.5vw, 4.5rem)/1.15 var(--cv-brand-font); }
+.header p { margin-top: .65rem; }
+.header p, .note, .details dt { color: var(--cv-muted); }
 
-.title {
-  font-size: 2.2rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  margin-bottom: 2rem;
-  text-align: center;
-  text-transform: uppercase;
-  background: linear-gradient(135deg, #5b2cff, #00c6ff);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
+.sections { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--cv-gap); }
 .card {
-  width: 100%;
-  max-width: 900px;   
-  min-height: 320px;
-
-  background: radial-gradient(circle at top left, #1b1b1b, #0b0b0b);
-  border-radius: 22px;
-  padding: 2.2rem 2.4rem;
-
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 
-    0 25px 60px rgba(0, 0, 0, 0.7),
-    inset 0 0 0 1px rgba(255,255,255,0.03);
-
-  display: flex;
-  flex-direction: column;
-  gap: 1.6rem;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius);
+  background: var(--cv-surface);
 }
-
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+.card h2 { display: flex; align-items: center; gap: .625rem; font-size: 1.25rem; }
+.card h2 svg { flex: none; color: var(--cv-gold); font-size: 1.45rem; }
+.details { width: 100%; }
+.details > div { padding-block: .75rem; border-top: 1px solid var(--cv-border); }
+.details dt { font-size: .875rem; }
+.details dd { font-weight: 650; }
+.password {
+  min-height: var(--cv-target);
+  padding: .625rem .875rem;
+  background: transparent;
+  border: 1px solid var(--cv-control-border);
+  border-radius: var(--cv-radius);
+  color: var(--cv-muted);
+  cursor: not-allowed;
 }
+.note { font-size: .875rem; }
 
-.label {
-  font-size: 0.7rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #9aa0a6;
-}
-
-.value {
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-
-.changePassword {
-  margin-top: 1.5rem;
-  align-self: center;
-
-  padding: 0.8rem 2.2rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-  border-radius: 999px;
-
-  border: none;
-  cursor: pointer;
-  color: white;
-
-  background: linear-gradient(135deg, #5b2cff, #00c6ff);
-  box-shadow: 0 0 20px rgba(0, 198, 255, 0.45);
-
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.changePassword:hover {
-  transform: scale(1.05);
-  box-shadow: 0 0 30px rgba(0, 198, 255, 0.7);
+@media (max-width: 44rem) {
+  .sections { grid-template-columns: minmax(0, 1fr); }
 }
