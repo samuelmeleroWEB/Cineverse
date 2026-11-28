@@ -231,6 +231,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero .swiper :global(.swiper-wrapper) { transition-duration: 0ms !important; }
   .heroSkeleton::before { animation: none; }
 }

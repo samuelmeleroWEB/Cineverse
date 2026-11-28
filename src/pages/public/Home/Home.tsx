@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { A11y, Pagination } from "swiper/modules";
+import { A11y, Keyboard, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
 import DayCarousel from "../../../components/DayCarousel/DayCarousel";
@@ -30,8 +30,21 @@ function groupSessionsByMovie(sessions: DailySession[]) {
 
 const timeFormat = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
 
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(onChange: () => void) {
+  const media = window.matchMedia(reducedMotionQuery);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function getReducedMotion() {
+  return window.matchMedia(reducedMotionQuery).matches;
+}
+
 export function Home() {
   const location = useLocation();
+  const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, getReducedMotion);
   const [days] = useState(() => generateDays(20));
   const [selectedDayId, setSelectedDayId] = useState(() => {
     const date = new URLSearchParams(location.search).get("fecha");
@@ -102,13 +115,15 @@ export function Home() {
           ) : featured.movies.length ? (
             <Swiper
               slidesPerView={1}
+              speed={reducedMotion ? 0 : 300}
               loop={multipleFeatured}
+              keyboard={multipleFeatured ? { pageUpDown: false } : false}
               pagination={multipleFeatured ? { clickable: true } : false}
               a11y={{
                 slideLabelMessage: "{{index}} de {{slidesLength}}",
                 paginationBulletMessage: "Ir a la película destacada {{index}}",
               }}
-              modules={[A11y, Pagination]}
+              modules={[A11y, Keyboard, Pagination]}
               className={styles.swiper}
             >
               {featured.movies.map((movie, index) => {
