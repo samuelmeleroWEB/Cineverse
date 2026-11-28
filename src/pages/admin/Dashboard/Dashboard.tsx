@@ -3,7 +3,19 @@ import {
   getDashboardData,
   type DashboardData,
 } from "../../../services/dashboard.services";
-import estilos from "./Dashboard.module.css";
+import { FiActivity, FiCalendar, FiFilm, FiTag } from "react-icons/fi";
+import { AdminTable, Bone, Notice, PageHeading } from "../AdminUI";
+import ui from "../AdminUI.module.css";
+import styles from "./Dashboard.module.css";
+
+const columns = [
+  { label: "Hora", width: "64px" }, { label: "Película", width: "30%" },
+  { label: "Sala" }, { label: "Ocupación", width: "26%", kind: "progress" as const },
+];
+
+function OccupancyBar({ value }: { value: number }) {
+  return <div className={styles.track} aria-hidden="true"><div style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></div>;
+}
 
 export function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -25,129 +37,62 @@ export function Dashboard() {
     load();
   }, []);
 
-  if (loading) {
-    return <div className={estilos.dashboard}>Cargando datos del cine...</div>;
-  }
-
-  if (!data) {
-    return (
-      <div className={estilos.dashboard}>No se pudieron cargar los datos.</div>
-    );
-  }
-
-  const { stats, nextSessions, occupancyByRoom } = data;
+  const stats = data?.stats;
+  const nextSessions = data?.nextSessions ?? [];
+  const rooms = data?.occupancyByRoom ?? [];
+  const metrics = [
+    { label: "Películas activas", value: stats?.moviesActive, icon: FiFilm },
+    { label: "Sesiones hoy", value: stats?.sessionsToday, icon: FiCalendar },
+    { label: "Entradas vendidas hoy", value: stats?.ticketsSoldToday, icon: FiTag },
+    { label: "Ocupación media", value: stats ? `${stats.avgOccupancy}%` : undefined, icon: FiActivity },
+  ];
 
   return (
-    <div className={estilos.dashboard}>
-      {/* CABECERA */}
-      <header className={estilos.header}>
-        <div>
-          <h1 className={estilos.title}>Panel de Administración</h1>
-          <p className={estilos.subtitle}>
-            Resumen de lo que está pasando hoy en tu cine.
-          </p>
-        </div>
-      </header>
-
-      {/* MÉTRICAS RÁPIDAS */}
-      <section className={estilos.statsGrid}>
-        <article className={estilos.statCard}>
-          <p className={estilos.statLabel}>Películas activas</p>
-          <p className={estilos.statValue}>{stats.moviesActive}</p>
-          <span className={estilos.statChip}>Total en cartelera</span>
-        </article>
-
-        <article className={estilos.statCard}>
-          <p className={estilos.statLabel}>Sesiones hoy</p>
-          <p className={estilos.statValue}>{stats.sessionsToday}</p>
-          <span className={estilos.statChip}>Incluye todas las salas</span>
-        </article>
-
-        <article className={estilos.statCard}>
-          <p className={estilos.statLabel}>Entradas vendidas hoy</p>
-          <p className={estilos.statValue}>{stats.ticketsSoldToday}</p>
-          <span className={estilos.statChip}>Online + taquilla</span>
-        </article>
-
-        <article className={estilos.statCard}>
-          <p className={estilos.statLabel}>Ocupación media</p>
-          <p className={estilos.statValue}>{stats.avgOccupancy}%</p>
-          <span className={estilos.statChip}>Objetivo 70%</span>
-        </article>
-      </section>
-
-      {/* CONTENIDO PRINCIPAL */}
-      <section className={estilos.contentGrid}>
-        {/* Próximas sesiones */}
-        <article className={estilos.card}>
-          <header className={estilos.cardHeader}>
-            <h2 className={estilos.cardTitle}>Próximas sesiones</h2>
-            <span className={estilos.cardBadge}>Hoy</span>
-          </header>
-
-          <table className={estilos.table}>
-            <thead>
-              <tr>
-                <th>Hora</th>
-                <th>Película</th>
-                <th>Sala</th>
-                <th>Ocupación</th>
-              </tr>
-            </thead>
-            <tbody>
-              {nextSessions.map((s) => (
-                <tr key={`${s.time}-${s.room}`}>
-                  <td>{s.time}</td>
-                  <td>{s.movie}</td>
-                  <td>{s.room}</td>
-                  <td>
-                    <div className={estilos.progressWrapper}>
-                      <div
-                        className={estilos.progressBar}
-                        style={{ width: `${s.occupancy}%` }}
-                      />
-                      <span className={estilos.progressLabel}>
-                        {s.occupancy}%
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </article>
-
-        {/* Ocupación por sala */}
-        <article className={estilos.card}>
-          <header className={estilos.cardHeader}>
-            <h2 className={estilos.cardTitle}>Ocupación por sala (hoy)</h2>
-          </header>
-
-          <ul className={estilos.roomsList}>
-            {occupancyByRoom.map((r) => (
-              <li key={r.room} className={estilos.roomItem}>
-                <div className={estilos.roomHeader}>
-                  <span className={estilos.roomName}>{r.room}</span>
-                  <span className={estilos.roomPercent}>{r.percent}%</span>
-                </div>
-                <div className={estilos.roomBarWrapper}>
-                  <div
-                    className={estilos.roomBar}
-                    style={{ width: `${r.percent}%` }}
-                  />
-                </div>
-              </li>
+    <>
+      <PageHeading title="Resumen" description="Actividad y ocupación del cine hoy." />
+      {!loading && !data ? <div className={ui.panel}><Notice error>No se pudieron cargar los datos del cine.</Notice></div> : (
+        <div className={ui.stack}>
+          <section className={styles.metrics} aria-label="Indicadores de hoy" aria-busy={loading}>
+            {metrics.map(({ label, value, icon: Icon }) => (
+              <article key={label} className={styles.metric}>
+                <p><Icon aria-hidden="true" /> {label}</p>
+                <div className={styles.value}>{loading ? <Bone width="68px" height="28px" /> : value}</div>
+              </article>
             ))}
-          </ul>
-
-          <p className={estilos.cardHint}>
-            Usa estos datos para decidir en qué salas reforzar sesiones en horas
-            punta.
-          </p>
-        </article>
-      </section>
-    </div>
+          </section>
+          <div className={styles.overview}>
+            <section className={styles.sessions}>
+              <header className={ui.panelHeader}><h2>Próximas sesiones</h2></header>
+              <AdminTable label="Próximas sesiones" minWidth={425} columns={columns} loading={loading} compact
+                empty={!nextSessions.length ? "No quedan sesiones programadas para hoy." : undefined}>
+                {nextSessions.map((session) => (
+                  <tr key={`${session.time}-${session.room}-${session.movie}`}>
+                    <td>{session.time}</td><td>{session.movie}</td><td>{session.room}</td>
+                    <td><div className={styles.sessionOccupancy}><OccupancyBar value={session.occupancy} /><span>{session.occupancy}%</span></div></td>
+                  </tr>
+                ))}
+              </AdminTable>
+            </section>
+            <section className={ui.panel} aria-busy={loading}>
+              <header className={ui.panelHeader}><h2>Ocupación por sala</h2></header>
+              {loading || rooms.length ? (
+                <ul className={styles.roomList}>
+                  {loading ? Array.from({ length: 4 }, (_, index) => (
+                    <li key={index} aria-hidden="true">
+                      <div><Bone width="70px" /><Bone width="30px" /></div><Bone height="8px" />
+                    </li>
+                  )) : rooms.map((room) => (
+                    <li key={room.room}>
+                      <div><strong>{room.room}</strong><span>{room.percent}%</span></div>
+                      <OccupancyBar value={room.percent} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <Notice>No hay salas para mostrar.</Notice>}
+            </section>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
-
-
