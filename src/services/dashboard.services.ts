@@ -27,6 +27,16 @@ export interface DashboardData {
   occupancyByRoom: RoomOccupancy[];
 }
 
+type DashboardRoom = { _id: string; name: string; capacity?: number | null };
+
+type DashboardSession = {
+  startTime: string;
+  movie?: { title?: string | null } | null;
+  room?: DashboardRoom | null;
+  ticketsSold?: number | null;
+  occupiedSeats?: string[] | null;
+};
+
 function formatTodayISO(): string {
   const today = new Date();
   const y = today.getFullYear();
@@ -39,7 +49,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const today = formatTodayISO();
 
   // Llamadas reales
-  const [movies, sessions, rooms] = await Promise.all([
+  const [movies, sessions, rooms]: [unknown[], DashboardSession[], DashboardRoom[]] = await Promise.all([
     getMovies(),              // -> array de películas
     getSessionsByDate(today),    // -> array de sesiones de hoy
     getRooms(),               // -> array de salas
@@ -50,7 +60,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const sessionsToday = sessions.length;
 
   // Ajusta este campo a cómo guardes las entradas vendidas
-  const ticketsSoldToday = sessions.reduce((acc: number, s: any) => {
+  const ticketsSoldToday = sessions.reduce((acc, s) => {
     // Ejemplos: s.ticketsSold || s.bookings.length || s.occupiedSeats.length...
     const sold = s.ticketsSold ?? s.occupiedSeats?.length ?? 0;
     return acc + sold;
@@ -60,7 +70,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   let totalPercent = 0;
   let countWithCapacity = 0;
 
-  sessions.forEach((s: any) => {
+  sessions.forEach((s) => {
     const capacity = s.room?.capacity ?? 0;
     const occupied = s.ticketsSold ?? s.occupiedSeats?.length ?? 0;
     if (capacity > 0) {
@@ -76,7 +86,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const now = new Date();
 
   const nextSessions = sessions
-    .map((s: any) => ({
+    .map((s) => ({
       date: new Date(s.startTime),
       movie: s.movie?.title ?? "Película",
       room: s.room?.name ?? "Sala",
@@ -87,10 +97,10 @@ export async function getDashboardData(): Promise<DashboardData> {
         return Math.round((occupied / capacity) * 100);
       })(),
     }))
-    .filter((s:any) => s.date >= now)
-    .sort((a:any, b:any) => a.date.getTime() - b.date.getTime())
+    .filter((s) => s.date >= now)
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
     .slice(0, 4)
-    .map((s:any) => ({
+    .map((s) => ({
       time: s.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       movie: s.movie,
       room: s.room,
@@ -98,9 +108,9 @@ export async function getDashboardData(): Promise<DashboardData> {
     }));
 
   // Ocupación por sala
-  const occupancyByRoom = rooms.map((room: any) => {
+  const occupancyByRoom = rooms.map((room) => {
     const roomSessions = sessions.filter(
-      (s: any) => s.room?._id === room._id
+      (s) => s.room?._id === room._id
     );
 
     if (roomSessions.length === 0) {
@@ -113,7 +123,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     let sum = 0;
     let count = 0;
 
-    roomSessions.forEach((s: any) => {
+    roomSessions.forEach((s) => {
       const capacity = room.capacity ?? 0;
       const occupied = s.ticketsSold ?? s.occupiedSeats?.length ?? 0;
       if (!capacity) return;

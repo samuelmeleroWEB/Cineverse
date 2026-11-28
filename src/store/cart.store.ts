@@ -24,12 +24,19 @@ export type CartItemMenu = {
 };
 // union de tipos, 
 export type CartItem = CartItemTicket | CartItemMenu;
+type CartItemInput =
+  | (Omit<CartItemTicket, "id" | "total"> & { total?: number })
+  | (Omit<CartItemMenu, "id" | "total" | "quantity" | "pricePerUnit"> & {
+      quantity?: number | null;
+      pricePerUnit?: number | null;
+      price?: number | null;
+      total?: number;
+    });
+
 // estado del carrito
 interface CartState {
   items: CartItem[];
-  addItem: (
-    item: Omit<CartItem, "id" | "total"> & Partial<Pick<CartItem, "total">>
-  ) => void;
+  addItem: (item: CartItemInput) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
   totalItems: () => number;
@@ -43,36 +50,17 @@ export const useCartStore = create<CartState>((set, get) => ({
   addItem: (item) => {
     const id = crypto.randomUUID?.() ?? String(Date.now()); //usamos UUID si el navegador lo soporta si no usaremos la fecha actual, garantiza ids unicos
 
-    let total = 0; // calcular el total
+    let withTotal: CartItem;
 
     if (item.type === "ticket") {
-      const pricePerSeat = (item as any).pricePerSeat ?? 0; // precio por butaca
-      const seatsCount = (item as any).seats?.length ?? 0; // numero de butaca
-      total = pricePerSeat * seatsCount;
-    } else if (item.type === "menu") {
-      const raw = item as any;
-      const quantity = raw.quantity ?? 1;
-      const unit = raw.pricePerUnit ?? raw.price ?? 0; // soporta price o pricePerUnit
-      total = unit * quantity;
+      const pricePerSeat = item.pricePerSeat ?? 0;
+      const seatsCount = item.seats?.length ?? 0;
+      withTotal = { ...item, id, total: pricePerSeat * seatsCount };
+    } else {
+      const quantity = item.quantity ?? 1;
+      const pricePerUnit = item.pricePerUnit ?? item.price ?? 0;
+      withTotal = { ...item, id, pricePerUnit, quantity, total: pricePerUnit * quantity };
     }
-    // Normalizar el carrito y garantiza que todos los items guardados tengan un id y un total
-
-    const withTotal: CartItem =
-      item.type === "ticket"
-        ? ({
-            ...(item as any),
-            id,
-            total,
-          } as CartItemTicket)
-        : ({
-            ...(item as any),
-            id,
-            // normalizamos: siempre guardamos pricePerUnit
-            pricePerUnit:
-              (item as any).pricePerUnit ?? (item as any).price ?? 0,
-            quantity: (item as any).quantity ?? 1,
-            total,
-          } as CartItemMenu);
 
     set((state) => ({ // añade el nuevo producto y mantiene los existentes
       items: [...state.items, withTotal],

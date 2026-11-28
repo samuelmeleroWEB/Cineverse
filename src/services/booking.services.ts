@@ -23,9 +23,9 @@ export interface Booking {
 //  esta función traduce el carrito al formato que quiere el backend
 export async function createBooking(items: CartItem[]) {
   // Entradas
-  const ticketItems = items.filter((i) => i.type === "ticket") as any[];
+  const ticketItems = items.filter((i) => i.type === "ticket");
   // Menús
-  const menuItems = items.filter((i) => i.type === "menu") as any[];
+  const menuItems = items.filter((i) => i.type === "menu");
 
   if (ticketItems.length === 0) {
     throw new Error("No hay entradas en el carrito");
@@ -36,14 +36,14 @@ export async function createBooking(items: CartItem[]) {
   const seats = ticketItems.flatMap((t) => t.seats);
 
   // Transformamos los menús al formato que guardará el backend
-  const menus = menuItems.map((m: any) => ({
+  const menus = menuItems.map((m) => ({
     name: m.name,
     quantity: m.quantity,
     pricePerUnit: m.pricePerUnit,
   }));
 
   // Body que mandamos al backend
-  const body: any = { sessionId, seats };
+  const body: { sessionId: string; seats: string[]; menus?: BookingMenuItem[] } = { sessionId, seats };
   if (menus.length > 0) {
     body.menus = menus; // 👈 solo se envía si hay menús en el carrito
   }
