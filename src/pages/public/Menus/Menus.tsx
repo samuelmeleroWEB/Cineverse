@@ -1,41 +1,47 @@
-import estilos from "./Menus.module.css";
+import styles from "./Menus.module.css";
 import { useCartStore } from "../../../store/cart.store";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
+import Artwork from "../../../components/Artwork/Artwork";
+import familyImage from "./assets/combofamiliar.webp";
+import classicImage from "./assets/comboclasico.webp";
+import sweetImage from "./assets/combodulce.webp";
+import premiumImage from "./assets/combopremium.webp";
+
 const MENUS = [
   {
     id: "combo-familiar",
     name: "Combo Familiar",
-    description:
-      "4 bebidas + palomitas XL para compartir. Ideal para toda la familia.",
+    description: "Cuatro bebidas y palomitas XL para compartir.",
     price: 12.9,
-    image: "/combofamiliar.png",
+    image: familyImage,
   },
   {
     id: "combo-clasico",
     name: "Combo Clásico",
-    description: "Palomitas medianas + refresco grande. El clásico del cine.",
+    description: "Palomitas medianas y un refresco grande.",
     price: 5.9,
-    image: "/comboclasico.png",
+    image: classicImage,
   },
   {
     id: "combo-dulce",
     name: "Combo Dulce",
-    description: "Bebida grande + palomitas pequeñas + chocolatina.",
+    description: "Una bebida grande, palomitas pequeñas y una chocolatina.",
     price: 7.9,
-    image: "/combodulce.png",
+    image: sweetImage,
   },
   {
     id: "combo-premium",
     name: "Combo Premium",
-    description: "Bebida grande + palomitas grandes + hot dog.",
+    description: "Una bebida grande, palomitas grandes y un perrito caliente.",
     price: 9.9,
-    image: "/combopremium.png",
+    image: premiumImage,
   },
 ];
 
+const euros = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+
 export default function Menus() {
-  // funcion para añadir productos
   const addItem = useCartStore((s) => s.addItem);
 
   const handleAddMenu = (menu: (typeof MENUS)[number]) => {
@@ -45,133 +51,52 @@ export default function Menus() {
       name: menu.name,
       price: menu.price,
       quantity: 1,
-    } as any);
+    });
 
-    toast.success(`"${menu.name}" añadido al carrito`);
+    toast.success(`${menu.name} añadido al carrito`);
   };
 
   return (
-    <main className={estilos.menus}>
-      {/* --- Sección principal (Hero) --- */}
-      <section className={estilos.hero}>
-        <h1 className={estilos.titulo}>Menús & Snacks Cineverse</h1>
-        <p className={estilos.subtitulo}>
-          Descubre nuestros combos exclusivos y disfruta de tu película con el
-          mejor sabor.
-        </p>
-      </section>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1>Menús de cine</h1>
+        <p>Palomitas, bebidas y algo más para acompañar tu película.</p>
+      </header>
 
-      {/* --- Grid de Menús (Combos) --- */}
-      <section className={estilos.gridMenus}>
-        {MENUS.map((menu) => (
-          <div key={menu.id} className={estilos.card}>
-            <img src={menu.image} alt={menu.name} />
-            <h3>{menu.name}</h3>
-            <p>{menu.description}</p>
-            <span className={estilos.precio}>
-              {menu.price.toFixed(2).replace(".", ",")} €
-            </span>
-
-            <button
-              type="button"
-              className={estilos.addToCartButton}
-              onClick={() => handleAddMenu(menu)}
-            >
-              Añadir al carrito
-            </button>
-          </div>
+      <section className={styles.grid} aria-label="Combos de Cineverse">
+        {MENUS.map((menu, index) => (
+          <article key={menu.id} className={styles.card}>
+            <Artwork src={menu.image} className={styles.product} loading={index === 0 ? "eager" : "lazy"}
+              imageClassName={menu.id === "combo-premium" ? styles.premium : undefined} />
+            <div className={styles.body}>
+              <div className={styles.titleRow}>
+                <h2>{menu.name}</h2>
+                <span className={styles.price}>{euros.format(menu.price)}</span>
+              </div>
+              <p>{menu.description}</p>
+              <button type="button" className={styles.button}
+                aria-label={`Añadir ${menu.name} al carrito`}
+                onClick={() => handleAddMenu(menu)}>
+                Añadir al carrito
+              </button>
+            </div>
+          </article>
         ))}
       </section>
 
-      {/* --- Beneficios de comprar combos --- */}
-      <section className={estilos.beneficios}>
-        <div className={estilos.beneficioItem}>
-          <h3>🎟️ Ahorra con tus menús</h3>
-          <p>
-            Consigue más por menos. Los combos tienen hasta un 20% de descuento
-            frente a comprar por separado.
-          </p>
+      <section className={styles.info} aria-label="Compra y ventajas">
+        <div>
+          <h2>Recoge tu combo en barra</h2>
+          <p>Compra tu combo junto con la entrada. Puedes ahorrar hasta un 20 % respecto al precio de los productos por separado.</p>
         </div>
-        <div className={estilos.beneficioItem}>
-          <h3>⚡ Evita colas</h3>
-          <p>
-            Compra tu combo junto a la entrada y recoge directamente en barra
-            sin esperas.
-          </p>
-        </div>
-        <div className={estilos.beneficioItem}>
-          <h3>🌟 Experiencia total</h3>
-          <p>
-            Palomitas recién hechas, bebidas frías y snacks pensados para
-            acompañar cada sesión.
-          </p>
+        <div>
+          <h2>Ventajas del Club Cineverse</h2>
+          <p>Gana un punto por cada euro que gastes en combos y snacks. Canjea tus puntos por entradas y descuentos.</p>
+          <Link to="/promotions" className={styles.link}>Ver promociones disponibles</Link>
         </div>
       </section>
 
-      {/* --- Elige tu plan (recomendaciones según con quién vienes) --- */}
-      <section className={estilos.planes}>
-        <h2 className={estilos.planesTitulo}>Elige tu plan</h2>
-        <p className={estilos.planesTexto}>
-          No es lo mismo venir solo que en familia. Te recomendamos el combo
-          perfecto según tu plan de cine.
-        </p>
-
-        <div className={estilos.planesGrid}>
-          <div className={estilos.planCard}>
-            <span className={estilos.planTag}>Solo</span>
-            <h3>Plan Individual</h3>
-            <p>
-              Si vienes a disfrutar tranquilamente, elige el{" "}
-              <strong>Combo Clásico</strong>.
-            </p>
-          </div>
-
-          <div className={estilos.planCard}>
-            <span className={estilos.planTag}>Pareja</span>
-            <h3>Plan Doble</h3>
-            <p>
-              Para compartir la peli, el <strong>Combo Premium</strong> es
-              perfecto para dos.
-            </p>
-          </div>
-
-          <div className={estilos.planCard}>
-            <span className={estilos.planTag}>Familia</span>
-            <h3>Plan Familiar</h3>
-            <p>
-              Ven con los peques y aprovechad el <strong>Combo Familiar</strong>{" "}
-              para todos.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* --- Relación con Club Cineverse --- */}
-      <section className={estilos.club}>
-        <div className={estilos.clubTexto}>
-          <h2 className={estilos.clubTitulo}>💳 Menús y Club Cineverse</h2>
-          <p>
-            Si formas parte del <strong>Club Cineverse</strong>, acumulas puntos
-            también con tus menús y snacks.
-          </p>
-          <ul>
-            <li>1 punto por cada euro gastado en combos y snacks.</li>
-            <li>Canjea puntos por entradas y descuentos en productos.</li>
-            <li>Promos exclusivas solo para miembros del club.</li>
-          </ul>
-          <Link to="/promotions" className={estilos.clubLink}>
-            Ver promociones disponibles
-          </Link>
-        </div>
-      </section>
-
-      {/* --- Información final --- */}
-      <section className={estilos.info}>
-        <p>
-          Los productos y precios pueden variar según el cine. Consulta
-          disponibilidad en tu sala Cineverse más cercana.
-        </p>
-      </section>
-    </main>
+      <p className={styles.note}>Los productos y precios pueden variar según el cine. Consulta la disponibilidad en tu Cineverse más cercano.</p>
+    </div>
   );
 }

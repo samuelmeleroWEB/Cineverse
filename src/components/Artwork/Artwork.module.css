@@ -1,0 +1,11 @@
+.media { position: relative; }
+.media img[data-ready="false"] { visibility: hidden; }
+.placeholder, .message { position: absolute; inset: 0; }
+.media .placeholder { border-radius: 0; }
+.message {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--cv-muted);
+  text-align: center;
+}

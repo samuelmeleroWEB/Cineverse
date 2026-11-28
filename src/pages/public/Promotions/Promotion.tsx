@@ -1,275 +1,137 @@
-import estilos from "./promotion.module.css";
-import  { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import Artwork from "../../../components/Artwork/Artwork";
+import styles from "./promotion.module.css";
+import midweekImage from "./assets/2x1entradas.webp";
+import advanceImage from "./assets/entradasdescuento.webp";
+import familyImage from "./assets/diafamilia.webp";
+import clubImage from "./assets/tarjetaclub.webp";
+
+const campaigns = [
+  {
+    image: midweekImage,
+    title: "2×1 en entradas los miércoles",
+    summary: "Compra una entrada y llévate otra gratis los miércoles en sesiones estándar.",
+    action: "Más información",
+    details: "Disponible en compras por internet y en taquilla. Esta promoción no es acumulable a otras ofertas.",
+    conditions: [
+      "Válida únicamente los miércoles.",
+      "Aplicable a entradas de precio general.",
+      "No incluye salas especiales, como 4DX o ScreenX.",
+    ],
+  },
+  {
+    image: advanceImage,
+    title: "Entradas anticipadas con descuento",
+    summary: "Ahorra hasta un 20 % al comprar con antelación tus entradas para estrenos seleccionados.",
+    action: "Ver condiciones",
+    details: "Consigue hasta un 20 % de descuento al comprar con antelación tus entradas para los estrenos del mes.",
+    conditions: [
+      "Válida para estrenos seleccionados.",
+      "El descuento se aplica directamente al precio.",
+      "Plazas limitadas por sesión.",
+    ],
+  },
+  {
+    image: familyImage,
+    title: "Domingos de cine en familia",
+    summary: "Entradas infantiles a precio reducido y packs familiares en sesiones seleccionadas.",
+    action: "Ver detalles",
+    details: "Los domingos, disfruta de programación familiar, precios reducidos en entradas infantiles y packs de palomitas y bebidas.",
+    conditions: [
+      "Válida solo en sesiones familiares.",
+      "Consulta los horarios y las películas disponibles.",
+      "Descuento en combos familiares en barra.",
+    ],
+  },
+];
 
 export function Promotion() {
-  const [promoActiva, setPromoActiva] = useState<string | null>(null);
+  const [active, setActive] = useState<(typeof campaigns)[number] | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    if (active && !dialog.current?.open) dialog.current?.showModal();
+  }, [active]);
 
   return (
-    <main className={estilos.promotions}>
-      {/* CABECERA DE LA PÁGINA */}
-      <section className={estilos.headerSection}>
-        <h1 className={estilos.titulo}> Promociones Cineverse</h1>
-        <p className={estilos.subtitulo}>
-          Ofertas exclusivas para que disfrutes del mejor cine al mejor precio.
-        </p>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1>Promociones</h1>
+        <p>Descubre las ofertas de entradas y las ventajas del Club Cineverse.</p>
+      </header>
+
+      <section aria-label="Promociones destacadas" className={styles.grid}>
+        {campaigns.map((campaign, index) => (
+          <article className={styles.card} key={campaign.image}>
+            <Artwork src={campaign.image} className={styles.media} loading={index === 0 ? "eager" : "lazy"} />
+            <div className={styles.cardBody}>
+              <h2>{campaign.title}</h2>
+              <p>{campaign.summary}</p>
+              <button type="button" className={styles.action} aria-haspopup="dialog"
+                onClick={() => setActive(campaign)}>
+                {campaign.action}
+              </button>
+            </div>
+          </article>
+        ))}
       </section>
 
-      {/* PROMOS DESTACADAS */}
-      <section className={estilos.section}>
-        <h2 className={estilos.sectionTitle}> Promos destacadas</h2>
-        <p className={estilos.sectionText}>
-          Promociones activas que puedes aprovechar ahora mismo en nuestros
-          cines.
-        </p>
-
-        <div className={estilos.grid}>
-          {/* --- PROMO 1 --- */}
-          <div className={estilos.card}>
-            <img
-              src="/2x1entradas.png"
-              alt="2x1 en entradas los miércoles"
-              className={estilos.img}
-            />
-            <h3>2x1 en entradas los miércoles</h3>
-            <p>
-              Compra una entrada y llévate otra gratis. Válido en cualquier
-              sesión los miércoles.
-            </p>
-            <button
-              className={estilos.btn}   
-              onClick={() => setPromoActiva("promo-2x1")}
-            >
-              MÁS INFORMACIÓN
-            </button>
-          </div>
-
-          {/* --- PROMO 2 --- */}
-          <div className={estilos.card}>
-            <img
-              src="/entradasdescuento.png"
-              alt="Entradas anticipadas con descuento"
-              className={estilos.img}
-            />
-            <h3>Entradas anticipadas con descuento</h3>
-            <p>
-              Compra tus entradas para los próximos estrenos con hasta un 20 %
-              de descuento reservando con antelación.
-            </p>
-            <button
-              className={estilos.btn}
-              onClick={() => setPromoActiva("promo-anticipadas")}
-            >
-              Comprar anticipadas
-            </button>
-          </div>
-
-          {/* --- PROMO 3 --- */}
-          <div className={estilos.card}>
-            <img
-              src="/diafamilia.png"
-              alt="Día familiar en Cineverse"
-              className={estilos.img}
-            />
-            <h3>Día familiar</h3>
-            <p>
-              Domingos especiales para familias: precios reducidos en entradas
-              infantiles y packs familiares en sesiones seleccionadas.
-            </p>
-            <button
-              className={estilos.btn}
-              onClick={() => setPromoActiva("promo-familia")}
-            >
-              Ver detalles
-            </button>
-          </div>
+      <section className={styles.club} aria-labelledby="club-heading">
+        <Artwork src={clubImage} className={styles.clubMedia} />
+        <div className={styles.clubBody}>
+          <h2 id="club-heading">Club Cineverse</h2>
+          <p>Regístrate gratis, acumula puntos al comprar entradas y canjéalos por descuentos, invitaciones y otras ventajas.</p>
+          <ul>
+            <li>1 punto por cada euro gastado en entradas.</li>
+            <li>Canjea tus puntos por entradas gratis o mejoras de categoría en sala.</li>
+            <li>Acceso anticipado a estrenos y eventos especiales.</li>
+          </ul>
+          <button className={styles.primary} type="button">Unirme al Club Cineverse</button>
+          <p className={styles.note}>Solo necesitas un correo electrónico.</p>
+          <dl className={styles.stats}>
+            <div><dt>Miembros activos</dt><dd>+5.000</dd></div>
+            <div><dt>Entradas con descuento</dt><dd>120.000</dd></div>
+            <div><dt>Valoración media</dt><dd>4,8 ★</dd></div>
+          </dl>
         </div>
       </section>
 
-      {/* CLUB CINEVERSE */}
-      <section className={`${estilos.section} ${estilos.club}`}>
-        <div className={estilos.clubContent}>
-          {/* COLUMNA IZQUIERDA: texto + stats */}
-          <div className={estilos.clubLeft}>
-            <span className={estilos.clubTag}>Nuevo</span>
-            <h2 className={estilos.sectionTitle}> Club Cineverse</h2>
-            <p className={estilos.sectionText}>
-              Regístrate gratis y acumula puntos cada vez que compres entradas.
-              Canjéalos por descuentos, invitaciones y experiencias exclusivas.
-            </p>
-
-            <ul className={estilos.clubList}>
-              <li>1 punto por cada euro gastado en entradas.</li>
-              <li>Canjea puntos por entradas gratis o upgrades de sala.</li>
-              <li>Acceso anticipado a estrenos y eventos especiales.</li>
-            </ul>
-
-            <button className={estilos.btnPrimary}>
-              Unirme al Club Cineverse
-            </button>
-            <p className={estilos.smallText}>
-              Registro gratuito. Solo necesitas un correo electrónico.
-            </p>
-
-            <div className={estilos.clubStats}>
-              <div className={estilos.clubStat}>
-                <span className={estilos.clubStatNumber}>+5.000</span>
-                <span className={estilos.clubStatLabel}>Miembros activos</span>
-              </div>
-              <div className={estilos.clubStat}>
-                <span className={estilos.clubStatNumber}>120K</span>
-                <span className={estilos.clubStatLabel}>
-                  Entradas con descuento
-                </span>
-              </div>
-              <div className={estilos.clubStat}>
-                <span className={estilos.clubStatNumber}>4.8★</span>
-                <span className={estilos.clubStatLabel}>
-                  Valoración media
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* COLUMNA DERECHA: tarjeta */}
-          <div className={estilos.clubRight}>
-            <div className={estilos.cardWrapper}>
-              <img
-                src="/tarjetaclub.png"
-                alt="Tarjeta Club Cineverse"
-                className={estilos.clubCard}
-              />
-            </div>
-          </div>
+      <section className={styles.subscribe} aria-labelledby="subscribe-heading">
+        <div>
+          <h2 id="subscribe-heading">Ofertas en tu correo</h2>
+          <p>Recibe promociones, preestrenos y novedades de Cineverse.</p>
         </div>
-      </section>
-
-      {/* SUSCRIPCIÓN A OFERTAS */}
-      <section
-        className={`${estilos.section} ${estilos.subscribe} ${estilos.club}`}
-      >
-        <h2 className={estilos.sectionTitle}> No te pierdas ninguna oferta</h2>
-        <p className={estilos.sectionText}>
-          Suscríbete y recibe en tu correo promociones exclusivas, preestrenos y
-          eventos especiales de Cineverse.
-        </p>
-
-        <form
-          className={estilos.subscribeForm}
-          onSubmit={(e) => {
-            e.preventDefault();
-          
-          }}
-        >
-          <input
-            type="email"
-            required
-            placeholder="Tu correo electrónico"
-            className={estilos.subscribeInput}
-          />
-          <button type="submit" className={estilos.btnPrimary}>
-            Suscribirme
-          </button>
+        <form className={styles.form} onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="promotion-email">Correo electrónico</label>
+          <div className={styles.formControls}>
+            <input id="promotion-email" name="email" type="email" autoComplete="email" required />
+            <button className={styles.primary} type="submit">Suscribirme</button>
+          </div>
         </form>
-
-        <p className={estilos.smallText}>
-          Tranquilo, no hacemos spam. Solo las mejores promos y novedades de
-          Cineverse.
-        </p>
       </section>
 
-      {/* MODALES DE PROMOS */}
-      {promoActiva === "promo-2x1" && (
-        <div
-          className={estilos.overlayPromo}
-          onClick={() => setPromoActiva(null)}
-        >
-          <div
-            className={estilos.modalPromo}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className={estilos.closeBtnPromo}
-              onClick={() => setPromoActiva(null)}
-            >
-              ×
-            </button>
-
-            <h2>2x1 en entradas los miércoles</h2>
-            <p>
-              Todos los miércoles, compra una entrada y llévate otra gratis en
-              cualquier sesión estándar. Promoción válida para compras online y
-              en taquilla. No acumulable a otras ofertas.
-            </p>
-            <ul>
-              <li>Válido solo los miércoles.</li>
-              <li>Aplicable a entradas de precio general.</li>
-              <li>No incluye salas especiales (4DX, ScreenX, etc.).</li>
-            </ul>
+      <dialog
+        ref={dialog}
+        className={styles.dialog}
+        aria-labelledby="campaign-title"
+        aria-describedby="campaign-description"
+        onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}
+        onClose={() => { if (!dialog.current?.open) setActive(null); }}
+      >
+        {active && (
+          <div className={styles.dialogBody}>
+            <div className={styles.dialogHeader}>
+              <h2 id="campaign-title">{active.title}</h2>
+              <button type="button" className={styles.close} aria-label="Cerrar detalles"
+                onKeyDown={(event) => { if (event.key === "Tab") event.preventDefault(); }}
+                onClick={() => dialog.current?.close()}>×</button>
+            </div>
+            <p id="campaign-description">{active.details}</p>
+            <h3>Condiciones</h3>
+            <ul>{active.conditions.map((condition) => <li key={condition}>{condition}</li>)}</ul>
           </div>
-        </div>
-      )}
-
-      {promoActiva === "promo-anticipadas" && (
-        <div
-          className={estilos.overlayPromo}
-          onClick={() => setPromoActiva(null)}
-        >
-          <div
-            className={estilos.modalPromo}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className={estilos.closeBtnPromo}
-              onClick={() => setPromoActiva(null)}
-            >
-              ×
-            </button>
-
-            <h2>Entradas anticipadas con descuento</h2>
-            <p>
-              Consigue hasta un 20% de descuento comprando tus entradas con
-              antelación para los estrenos del mes. Cuanto antes compres, más
-              ahorras.
-            </p>
-            <ul>
-              <li>Válido para estrenos seleccionados.</li>
-              <li>Descuento aplicado directamente en el precio.</li>
-              <li>Plazas limitadas por sesión.</li>
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {promoActiva === "promo-familia" && (
-        <div
-          className={estilos.overlayPromo}
-          onClick={() => setPromoActiva(null)}
-        >
-          <div
-            className={estilos.modalPromo}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className={estilos.closeBtnPromo}
-              onClick={() => setPromoActiva(null)}
-            >
-              ×
-            </button>
-
-            <h2>Cine en familia - Día especial</h2>
-            <p>
-              Domingos familiares con precios reducidos en entradas infantiles,
-              packs de palomitas y bebidas, y programación especial para todos
-              los públicos.
-            </p>
-            <ul>
-              <li>Promoción válida solo en sesiones familiares.</li>
-              <li>Consulta horarios y películas disponibles.</li>
-              <li>Descuento en combos familiares en barra.</li>
-            </ul>
-          </div>
-        </div>
-      )}
-    </main>
+        )}
+      </dialog>
+    </div>
   );
 }
