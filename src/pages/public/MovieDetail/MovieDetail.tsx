@@ -1,237 +1,201 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import styles from "./MovieDetail.module.css";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import DayCarousel from "../../../components/DayCarousel/DayCarousel";
+import { generateDays } from "../../../components/DayCarousel/days";
+import ui from "../../../components/MoviePresentation/MoviePresentation.module.css";
+import type { Movie, Session } from "../../../components/MoviePresentation/types";
+import { getBackdropUrl } from "../../../components/MoviePresentation/artwork";
 import { getMovieById } from "../../../services/movies.services";
 import { getSessionsByMovie } from "../../../services/sessions.services";
-import DayCarousel from "../../../components/DayCarousel/DayCarousel";
+import styles from "./MovieDetail.module.css";
 
-// genera N días a partir de hoy , utils? añadir
-function generateDays(count: number = 10) {
-  const today = new Date();
-  const days: any[] = [];
+const releaseFormat = new Intl.DateTimeFormat("es-ES", { dateStyle: "long" });
+const timeFormat = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
 
-  const weekdayNames = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-  const monthNames = [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sep",
-    "oct",
-    "nov",
-    "dic",
-  ];
-
-  for (let i = 0; i < count; i++) {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + i
-    );
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    const isoDate = `${year}-${month}-${day}`;
-
-    const weekday = weekdayNames[date.getDay()];
-    const monthLabel = monthNames[date.getMonth()];
-
-    const label = i === 0 ? "Hoy" : `${weekday} ${day} ${monthLabel}`;
-
-    days.push({
-      id: `d${i + 1}`,
-      label,
-      date: isoDate,
-    });
-  }
-
-  return days;
+interface MovieResult {
+  id: string;
+  movie: Movie | null;
+  movieError: boolean;
+  sessions: Session[];
+  sessionsError: boolean;
 }
 
 export default function MovieDetail() {
   const { id } = useParams<{ id: string }>();
-  const [movie, setMovie] = useState<any>(null);
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-
+  const [result, setResult] = useState<MovieResult>();
   const [days] = useState(() => generateDays(10));
-  const [selectedDayId, setSelectedDayId] = useState("d1");
+  const [selectedDayId, setSelectedDayId] = useState(days[0].id);
+  const [expandedId, setExpandedId] = useState<string>();
+  const [synopsisOverflows, setSynopsisOverflows] = useState(false);
+  const synopsisRef = useRef<HTMLParagraphElement>(null);
+  const selectedDay = days.find((day) => day.id === selectedDayId) ?? days[0];
+  const loading = !!id && result?.id !== id;
+  const movie = result?.movie;
+  const releaseDate = movie?.releaseDate ? Date.parse(movie.releaseDate) : NaN;
+  const expanded = expandedId === id && !!id;
+
+  useLayoutEffect(() => {
+    const synopsis = synopsisRef.current;
+    if (!synopsis || expanded) return;
+    const measure = () => setSynopsisOverflows(synopsis.scrollHeight > synopsis.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(synopsis);
+    return () => observer.disconnect();
+  }, [loading, movie?.description, expanded]);
 
   useEffect(() => {
-    // definimos funcion para obtener detalle pelicula y sus sesiones
-    async function load() {
-      try {
-        if (!id) return;
-        setLoading(true);
-        const [movieData, sessionData] = await Promise.all([ //  lo usamos para ejecutar las dos peticiones a la vez en pararelo
-          getMovieById(id),
-          getSessionsByMovie(id),
-        ]);
+    if (!id) return;
+    let active = true;
 
-        const now = new Date();
+    async function load(movieId: string) {
+      const [movieResult, sessionsResult] = await Promise.allSettled([
+        getMovieById(movieId) as Promise<Movie | null>,
+        getSessionsByMovie(movieId) as Promise<Session[]>,
+      ]);
+      if (!active) return;
 
-        const upcomingSessions = sessionData
-          // solo sesiones cuya hora de inicio sea >= ahora
-          .filter((s: any) => new Date(s.startTime).getTime() >= now.getTime())
-          // ordenadas por fecha/hora ascendente
-          .sort(
-            (a: any, b: any) =>
-              new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
-          );
+      const now = Date.now();
+      const sessions = sessionsResult.status === "fulfilled"
+        ? sessionsResult.value
+          .filter((session) => new Date(session.startTime).getTime() >= now)
+          .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
+        : [];
 
-        setMovie(movieData);
-        setSessions(upcomingSessions);
-      } catch (err) {
-        console.error("Error al cargar película:", err);
-      } finally {
-        setLoading(false);
-      }
+      setResult({
+        id: movieId,
+        movie: movieResult.status === "fulfilled" ? movieResult.value : null,
+        movieError: movieResult.status === "rejected",
+        sessions,
+        sessionsError: sessionsResult.status === "rejected",
+      });
     }
-    // aqui ejecutamos la funcion para obtener lo mismo
-    load();
+
+    void load(id);
+    return () => { active = false; };
   }, [id]);
 
-  // --- sesiones filtradas por día seleccionado ---
-  const selectedDay = days.find((d) => d.id === selectedDayId);
+  const sessionsForDay = result?.sessions.filter((session) => {
+    const date = new Date(session.startTime);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}` === selectedDay.date;
+  });
 
-  const sessionsForDay = selectedDay
-    ? sessions.filter((s: any) => {
-        const d = new Date(s.startTime);
-        const year = d.getFullYear();
-        const month = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        const iso = `${year}-${month}-${day}`;
-        return iso === selectedDay.date;
-      })
-    : sessions;
-
-  // -----------------------------------------------
-
-  if (loading)
+  if (!loading && !movie) {
     return (
-      <div className={styles.page}>
-        <div className={styles.loaderWrapper}>
-          <div className={styles.loaderGlow} />
-          <div className={styles.loader}>
-            <span className={styles.loaderDot}></span>
-            <span className={styles.loaderDot}></span>
-            <span className={styles.loaderDot}></span>
-          </div>
-          <p className={styles.loaderText}>Cargando película...</p>
+      <div className={`${ui.shell} ${styles.unavailable}`}>
+        <div className={ui.status} role={result?.movieError ? "alert" : "status"}>
+          <h1 className={ui.sectionTitle}>{result?.movieError ? "No se pudo cargar la película" : "Película no encontrada"}</h1>
+          <Link to="/billboard" className={ui.secondaryAction}>Volver a cartelera</Link>
         </div>
       </div>
     );
+  }
 
-  if (!movie)
-    return <div className={styles.notFound}>Película no encontrada</div>;
+  const backdrop = getBackdropUrl(movie?.mvpImageUrl);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.container}>
-        {/* Columna izquierda: póster + botones */}
-        <div className={styles.leftCol}>
-          <div className={styles.posterWrapper}>
-            <img
-              src={movie.posterUrl}
-              alt={movie.title}
-              className={styles.poster}
-            />
-          </div>
-
-        
-        </div>
-
-        {/* Columna derecha: info */}
-        <div className={styles.rightCol}>
-          <div className={styles.header}>
-            <h1 className={styles.title}>{movie.title}</h1>
-            <span className={styles.ageBadge}>{movie.ageRating}</span>
-          </div>
-
-          <div className={styles.metaGrid}>
-            <div>
-              <h3 className={styles.metaLabel}>DURACIÓN</h3>
-              <p className={styles.metaValue}>{movie.duration} min</p>
-            </div>
-            <div>
-              <h3 className={styles.metaLabel}>ESTRENO</h3>
-              <p className={styles.metaValue}>
-                {movie.releaseDate
-                  ? new Date(movie.releaseDate).toLocaleDateString("es-ES", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                    })
-                  : "Próximamente"}
-              </p>
-            </div>
-            <div>
-              <h3 className={styles.metaLabel}>GÉNERO</h3>
-              <div className={styles.genres}>
-                {movie.genre?.split(",").map((g: string) => (
-                  <span key={g} className={styles.genreChip}>
-                    {g.trim()}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>SINOPSIS</h3>
-            <p className={styles.description}>{movie.description}</p>
-          </section>
-
-          <section className={styles.section}>
-            <h3 className={styles.sectionTitle}>Sesiones</h3>
-
-            {/* Carrusel de días compacto */}
-            <div className={styles.dayCarouselWrapper}>
-              <DayCarousel
-                days={days}
-                selectedDayId={selectedDayId}
-                onChange={setSelectedDayId}
-                visibleCount={4} // más pequeño que en home
-                loading={false}
+    <div className={`${ui.shell} ${styles.page}`}>
+      <Link to="/billboard" className={styles.backLink}>Volver a cartelera</Link>
+      {loading && <span role="status" className={ui.visuallyHidden}>Cargando película y sesiones…</span>}
+      <div aria-busy={loading}>
+        <div className={styles.overview} aria-hidden={loading || undefined}>
+          {!loading && backdrop && (
+            <div className={styles.backdrop} aria-hidden="true">
+              <img
+                src={backdrop}
+                alt=""
+                loading="lazy"
+                onError={(event) => { event.currentTarget.parentElement?.setAttribute("hidden", ""); }}
               />
             </div>
-
-            {/* Mensajes y lista de sesiones filtradas */}
-            {sessions.length === 0 ? (
-              <p className={styles.noSessions}>No hay sesiones programadas.</p>
-            ) : sessionsForDay.length === 0 ? (
-              <p className={styles.noSessions}>
-                No hay sesiones para este día.
-              </p>
+          )}
+          <div className={`${styles.poster} ${ui.poster} ${loading ? ui.skeleton : ""}`}>
+            {!loading && movie?.posterUrl && <img src={movie.posterUrl} alt="" fetchPriority="high" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />}
+          </div>
+          <header className={styles.filmHeader}>
+            {loading ? (
+              <div className={styles.titleSkeleton}>
+                <div className={ui.skeleton} />
+                <div className={ui.skeleton} />
+              </div>
             ) : (
-              <div className={styles.sessionsList}>
-  {sessionsForDay.map((s: any) => (
-    <button
-      key={s._id}
-      className={styles.sessionBtn}
-      onClick={() => navigate(`/sessions/${s._id}`)}
-    >
-      <span className={styles.sessionTime}>
-        {new Date(s.startTime).toLocaleTimeString("es-ES", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-      </span>
-      <span className={styles.sessionRoom}>{s.room?.name}</span>
-    </button>
-  ))}
-</div>
-
+              <h1 className={ui.title}>{movie?.title}</h1>
             )}
+          </header>
+          <dl className={styles.metadata}>
+            {[
+              ["Duración", movie && movie.duration > 0 ? `${movie.duration} min` : undefined],
+              ["Edad recomendada", movie?.ageRating],
+              ["Género", movie?.genre],
+              ["Estreno", Number.isFinite(releaseDate) ? releaseFormat.format(releaseDate) : undefined],
+            ].map(([label, value]) => (loading || value) && (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{loading ? <div className={`${ui.skeleton} ${styles.metaSkeleton}`} /> : value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <section className={styles.synopsis} aria-labelledby="synopsis-title" hidden={!loading && !movie?.description}>
+            <h2 id="synopsis-title" className={ui.sectionTitle}>Sinopsis</h2>
+            <div className={styles.synopsisBody}>
+              {loading ? (
+                <>
+                  <div className={styles.synopsisSkeleton}>
+                    {Array.from({ length: 4 }, (_, index) => <div key={index} className={ui.skeleton} />)}
+                  </div>
+                  <div className={`${ui.skeleton} ${styles.synopsisActionSkeleton}`} />
+                </>
+              ) : (
+                <>
+                  <p ref={synopsisRef} id="movie-description" className={expanded ? undefined : styles.synopsisPreview}>{movie?.description}</p>
+                  {(synopsisOverflows || expanded) && (
+                    <button type="button" onClick={() => setExpandedId(expanded ? undefined : id)} aria-expanded={expanded} aria-controls="movie-description">
+                      {expanded ? "Mostrar menos" : "Leer sinopsis completa"}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </section>
         </div>
+
+        <section className={styles.sessions} aria-labelledby="movie-sessions">
+          <h2 id="movie-sessions" className={ui.sectionTitle}>Sesiones</h2>
+          <DayCarousel days={days} selectedDayId={selectedDayId} onChange={setSelectedDayId} placeholder={loading} />
+          {loading ? (
+            <div className={styles.sessionList} aria-hidden="true">
+              <div className={`${ui.session} ${ui.skeleton} ${ui.sessionPlaceholder}`} />
+              <div className={`${ui.session} ${ui.skeleton} ${ui.sessionPlaceholder}`} />
+            </div>
+          ) : result?.sessionsError ? (
+            <p className={styles.sessionStatus} role="alert">No se pudieron cargar las sesiones.</p>
+          ) : !sessionsForDay?.length ? (
+            <p className={styles.sessionStatus} role="status">
+              {result?.sessions.length ? "No hay sesiones para este día." : "No hay sesiones programadas."}
+            </p>
+          ) : (
+            <div className={styles.sessionList}>
+              {sessionsForDay.map((session) => {
+                const time = timeFormat.format(new Date(session.startTime));
+                const room = session.room?.name;
+                return (
+                  <Link
+                    key={session._id}
+                    to={`/sessions/${session._id}`}
+                    className={ui.session}
+                    aria-label={`Reservar a las ${time}${room ? `, ${room}` : ""}`}
+                  >
+                    <time dateTime={session.startTime}>{time}</time>
+                    {room && <span>{room}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

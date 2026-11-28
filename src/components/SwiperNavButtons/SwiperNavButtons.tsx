@@ -1,27 +1,17 @@
 import { useSwiper } from "swiper/react";
-import { BiRewind, BiFastForward } from "react-icons/bi";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import styles from "./SwiperNavButtons.module.css";
 
-export const SwiperNavButtons = () => {
+export const SwiperNavButtons = ({ placeholder = false }: { placeholder?: boolean }) => {
   const swiper = useSwiper();
 
   return (
-    <div className="swiper-nav-btns">
-      <button
-        type="button"
-        className="nav-btn nav-btn-prev"
-        onClick={() => swiper.slidePrev()}
-        aria-label="Anterior"
-      >
-        <BiRewind size={40} />
+    <div className={styles.controls} aria-hidden={placeholder || undefined}>
+      <button type="button" onClick={() => swiper.slidePrev()} disabled={placeholder} aria-label="Película destacada anterior">
+        <FiChevronLeft aria-hidden="true" />
       </button>
-
-      <button
-        type="button"
-        className="nav-btn nav-btn-next"
-        onClick={() => swiper.slideNext()}
-        aria-label="Siguiente"
-      >
-        <BiFastForward size={40} />
+      <button type="button" onClick={() => swiper.slideNext()} disabled={placeholder} aria-label="Película destacada siguiente">
+        <FiChevronRight aria-hidden="true" />
       </button>
     </div>
   );

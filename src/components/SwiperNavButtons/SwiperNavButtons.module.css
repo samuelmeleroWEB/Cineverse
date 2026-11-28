@@ -1,0 +1,32 @@
+.controls {
+  display: flex;
+  gap: .5rem;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: var(--cv-target);
+  height: var(--cv-target);
+  border: 1px solid var(--cv-control-border);
+  border-radius: var(--cv-radius);
+  background: var(--cv-background);
+  color: var(--cv-text);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transition: background-color var(--cv-transition), color var(--cv-transition);
+}
+
+@media (hover: hover) {
+  .controls button:not(:disabled):hover {
+    background: var(--cv-gold);
+    color: var(--cv-background);
+  }
+}
+
+.controls button:disabled {
+  background: var(--cv-border);
+  border-color: var(--cv-border);
+  color: transparent;
+  cursor: default;
+}

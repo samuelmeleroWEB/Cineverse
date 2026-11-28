@@ -1,87 +1,107 @@
 .wrapper {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--cv-target) minmax(0, 1fr) var(--cv-target);
   align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
+  gap: .25rem;
   width: 100%;
-  margin-top: 1rem;
+  max-width: 46rem;
+  container-type: inline-size;
 }
 
 .container {
-  margin-top: 50px;
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  width: fit-content;
-  margin-bottom: 50px;
+  --visible-days: 3;
+  --day-gap: .375rem;
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - (var(--visible-days) - 1) * var(--day-gap)) / var(--visible-days));
+  gap: var(--day-gap);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: 5px;
+  scroll-snap-type: x proximity;
+  padding: 5px;
+}
+
+.container::-webkit-scrollbar { display: none; }
+
+@container (min-width: 31rem) {
+  .container { --visible-days: 5; --day-gap: .5rem; }
+}
+
+@container (min-width: 42rem) {
+  .container { --visible-days: 7; }
+}
+
+.arrow, .dayButton {
+  border: 1px solid var(--cv-control-border);
+  border-radius: var(--cv-radius);
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  cursor: pointer;
+  transition: background-color var(--cv-transition), color var(--cv-transition), border-color var(--cv-transition);
 }
 
 .arrow {
-  background: none;
-  border: none;
-  font-size: 1.75rem;
-  cursor: pointer;
-  color: #29cdff;
-  flex-shrink: 0;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.arrow:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.arrow:not(:disabled):hover {
-  transform: scale(1.2);
+  display: grid;
+  place-items: center;
+  width: var(--cv-target);
+  height: var(--cv-target);
+  font-size: 1.25rem;
 }
 
 .dayButton {
-  width: 110px;
-  padding: 0.5rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid #d1d5db;
-  background-color: white;
-  color: #111827;
-  font-size: 0.875rem;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-  flex-shrink: 0;
-  transition: background-color 0.2s ease, color 0.2s ease,
-    border-color 0.2s ease, transform 0.1s ease;
+  display: grid;
+  place-content: center;
+  gap: .125rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: .25rem 0;
+  font-size: .875rem;
+  line-height: 1.2;
+  scroll-snap-align: start;
 }
 
-.dayButton:hover {
-  transform: translateY(-1px);
-  border-color: #2563eb;
+.dayButton span { font-weight: 700; text-transform: capitalize; }
+.dayButton time { color: var(--cv-muted); font: 400 .875rem/1.2 var(--cv-font); }
+
+.dayButton[aria-pressed="true"] {
+  border-color: var(--cv-gold);
+  background: var(--cv-gold);
+  color: var(--cv-background);
 }
 
-.dayButton:disabled {
-  opacity: 0.6;
+.dayButton[aria-pressed="true"] time { color: inherit; }
+
+.arrow[aria-disabled="true"] {
+  color: var(--cv-muted);
+  border-color: var(--cv-border);
+}
+
+:is(.arrow, .dayButton)[aria-disabled="true"] { cursor: default; }
+
+@media (hover: hover) {
+  :is(.arrow, .dayButton):not([aria-disabled="true"], :disabled, [aria-pressed="true"]):hover {
+    border-color: var(--cv-gold);
+    color: var(--cv-gold);
+  }
+}
+
+.wrapper[aria-hidden="true"] button {
+  border-color: var(--cv-border);
+  background: var(--cv-surface);
+  color: transparent;
   cursor: default;
-  transform: none;
+  animation: placeholder 1.8s ease-in-out infinite alternate;
 }
 
-.active {
-  background-color: #2563eb;
-  color: white;
-  border-color: #2563eb;
+.wrapper[aria-hidden="true"] time { color: transparent; }
+
+@keyframes placeholder {
+  to { background-color: var(--cv-border); }
 }
 
-@media (max-width: 768px) {
-  .wrapper {
-    gap: 0.25rem;
-  }
-  .arrow {
-    font-size: 1.1rem;
-  }
-  .dayButton {
-    width: 75px;
-    font-size: 0.65rem;
-    padding: 0.3rem 0.2rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .wrapper[aria-hidden="true"] button { animation: none; }
 }

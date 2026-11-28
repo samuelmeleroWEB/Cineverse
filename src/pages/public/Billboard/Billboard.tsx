@@ -1,144 +1,127 @@
-
 import { useEffect, useState, type FormEvent } from "react";
-import styles from "./Billboard.module.css";
-import { getMovies } from "../../../services/movies.services";
 import { Link } from "react-router-dom";
-
-interface Movie {
-  _id: string;
-  title: string;
-  description: string;
-  duration: number;
-  genre: string;
-  ageRating: string;
-  posterUrl: string;
-}
+import { FiSearch, FiX } from "react-icons/fi";
+import DayCarousel from "../../../components/DayCarousel/DayCarousel";
+import { generateDays } from "../../../components/DayCarousel/days";
+import ui from "../../../components/MoviePresentation/MoviePresentation.module.css";
+import type { LoadState, Movie } from "../../../components/MoviePresentation/types";
+import { getMovies } from "../../../services/movies.services";
+import styles from "./Billboard.module.css";
 
 export default function Billboard() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // estados del buscador
+  const [catalogue, setCatalogue] = useState<{ state: LoadState; movies: Movie[] }>({
+    state: "loading",
+    movies: [],
+  });
   const [inputTerm, setInputTerm] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [days] = useState(() => generateDays(20));
+  const [activeDayId, setActiveDayId] = useState(days[0].id);
+  const activeDay = days.find((day) => day.id === activeDayId) ?? days[0];
+  const loading = catalogue.state === "loading";
 
   useEffect(() => {
-    async function load() {
-      try {
-        setLoading(true);
-        const data = await getMovies();
-        setMovies(data);
-      } catch (err) {
-        console.error("Error cargando películas:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
+    let active = true;
+    getMovies().then(
+      (movies: Movie[]) => { if (active) setCatalogue({ state: "ready", movies }); },
+      () => { if (active) setCatalogue({ state: "error", movies: [] }); },
+    );
+    return () => { active = false; };
   }, []);
 
-  //  filtrar películas por texto (título, género, edad)
-  const filteredMovies = movies.filter((m) => { //recorremos movies
-    if (!searchTerm.trim()) return true; // evitamos que busque si se ponen espacios vacios
-
-    const term = searchTerm.toLowerCase();
-    const title = m.title.toLowerCase();
-    const genre = m.genre?.toLowerCase?.() ?? "";
-    const ageRating = m.ageRating?.toLowerCase?.() ?? "";
-
-    return (
-      title.includes(term) ||
-      genre.includes(term) ||
-      ageRating.includes(term)
-    );
+  const term = searchTerm.toLowerCase();
+  const filteredMovies = catalogue.movies.filter((movie) => {
+    if (!term.trim()) return true;
+    return [movie.title, movie.genre, movie.ageRating].some((field) => field?.toLowerCase?.().includes(term));
   });
-//   cuando introducimos algo en el filtro de busqueda y pulsamos
-  const handleSearchSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    setSearchTerm(inputTerm);
-  };
 
-  const handleClearSearch = () => {
-    setInputTerm("");
-    setSearchTerm("");
-  };
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearchTerm(inputTerm);
+  }
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>TODAS LAS PELÍCULAS</h1>
-      <p className={styles.subtitle}>
-        Todas las películas disponibles actualmente en nuestro cine.
-      </p>
-
-      {loading ? (
-        <div className={styles.skeletonGrid}>
-          {Array.from({ length: 10 }).map((_, i) => (
-            <div key={i} className={styles.skeletonCard}>
-              <div className={styles.skelPoster} />
-              <div className={styles.skelTitle} />
-              <div className={styles.skelMeta} />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <>
-          {/*  Barra de búsqueda */}
-          <div className={styles.searchBarRow}>
-            <form
-              onSubmit={handleSearchSubmit}
-              className={styles.searchForm}
+    <div className={`${ui.shell} ${styles.page}`}>
+      <header className={styles.header}>
+        <h1 className={ui.title}>Cartelera</h1>
+        <form className={styles.searchForm} onSubmit={handleSearch} role="search" aria-label="Películas">
+          <div className={styles.searchField}>
+            <FiSearch aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Buscar por título, género o edad"
+              placeholder="Título, género o edad"
+              value={inputTerm}
+              onChange={(event) => setInputTerm(event.target.value)}
+            />
+          </div>
+          <button className={ui.action} type="submit">Buscar</button>
+          {searchTerm && (
+            <button
+              type="button"
+              className={`${ui.secondaryAction} ${styles.clearButton}`}
+              aria-label="Limpiar búsqueda"
+              onClick={() => { setInputTerm(""); setSearchTerm(""); }}
             >
-              <input
-                type="text"
-                placeholder="Buscar por título, género, edad..."
-                value={inputTerm}
-                onChange={(e) => setInputTerm(e.target.value)}
-                className={styles.searchInput}
-              />
-              <button type="submit" className={styles.searchButton}>
-                Buscar
-              </button>
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  className={styles.clearButton}
-                >
-                  X
-                </button>
-              )}
-            </form>
-          </div>
+              <FiX aria-hidden="true" />
+            </button>
+          )}
+        </form>
+      </header>
 
-          {/* GRID DE PELÍCULAS */}
-          <div className={styles.grid}>
-            {filteredMovies.map((m) => (
-              <Link
-                key={m._id}
-                to={`/billboard/${m._id}`}
-                className={styles.card}
-              >
-                <div className={styles.posterWrapper}>
-                  <img
-                    src={m.posterUrl}
-                    alt={m.title}
-                    className={styles.poster}
-                  />
+      <section className={styles.dateSection} aria-labelledby="billboard-dates">
+        <h2 id="billboard-dates">Sesiones por fecha</h2>
+        <DayCarousel days={days} selectedDayId={activeDayId} onChange={setActiveDayId} placeholder={loading} />
+        {loading ? (
+          <div className={`${ui.skeleton} ${styles.dateActionSkeleton}`} aria-hidden="true" />
+        ) : (
+          <Link className={`${ui.secondaryAction} ${styles.dateAction}`} to={`/?fecha=${activeDay.date}#agenda`}>Ver sesiones del día</Link>
+        )}
+      </section>
+
+      {loading && <span className={ui.visuallyHidden} role="status">Cargando películas…</span>}
+      <section className={styles.results} aria-label="Películas en cartelera" aria-busy={loading}>
+        {loading ? (
+          <div className={`${styles.grid} ${styles.skeletonGrid}`} aria-hidden="true">
+            {Array.from({ length: 12 }, (_, index) => (
+              <div key={index} className={styles.card}>
+                <div className={`${ui.poster} ${ui.skeleton}`} />
+                <div className={styles.cardBody}>
+                  <div className={`${ui.skeleton} ${styles.skeletonTitle}`} />
+                  <div className={`${ui.skeleton} ${styles.skeletonMeta}`} />
+                  <div className={`${ui.skeleton} ${styles.skeletonAction}`} />
                 </div>
-                <h2 className={styles.movieTitle}>{m.title}</h2>
-              </Link>
+              </div>
             ))}
-
-            {!filteredMovies.length && (
-              <p className={styles.empty}>
-                {movies.length === 0
-                  ? "No hay películas en cartel ahora mismo."
-                  : "No hay películas que coincidan con la búsqueda."}
-              </p>
-            )}
           </div>
-        </>
-      )}
+        ) : catalogue.state === "error" ? (
+          <p className={ui.status} role="alert">No se pudo cargar la cartelera.</p>
+        ) : !filteredMovies.length ? (
+          <p className={ui.status} role="status">
+            {catalogue.movies.length ? "No hay películas que coincidan con la búsqueda." : "No hay películas en cartelera en este momento."}
+          </p>
+        ) : (
+          <div className={styles.grid}>
+            {filteredMovies.map((movie) => {
+              const meta = [movie.duration > 0 && `${movie.duration} min`, movie.ageRating].filter(Boolean);
+              return (
+                <article key={movie._id}>
+                  <Link to={`/billboard/${movie._id}`} className={styles.card}>
+                    <div className={ui.poster}>
+                      {movie.posterUrl && <img src={movie.posterUrl} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />}
+                    </div>
+                    <div className={styles.cardBody}>
+                      <h2 className={styles.movieTitle}>{movie.title}</h2>
+                      {!!meta.length && <p className={ui.meta}>{meta.join(" · ")}</p>}
+                      <span className={styles.cardAction} aria-hidden="true">Ver detalles</span>
+                    </div>
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

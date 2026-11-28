@@ -1,320 +1,217 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import estilos from "./Home.module.css";
-import DayCarousel from "../../../components/DayCarousel/DayCarousel";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
+import { A11y, Pagination } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/pagination";
-import "swiper/css/navigation";
-import { Autoplay, Pagination, Navigation } from "swiper/modules";
+import DayCarousel from "../../../components/DayCarousel/DayCarousel";
+import { generateDays } from "../../../components/DayCarousel/days";
 import { SwiperNavButtons } from "../../../components/SwiperNavButtons/SwiperNavButtons";
-import {
-  getSessionsByDate,
-  getMvpMovies,
-} from "../../../services/movies.services";
+import ui from "../../../components/MoviePresentation/MoviePresentation.module.css";
+import type { LoadState, Movie, Session } from "../../../components/MoviePresentation/types";
+import { getBackdropUrl } from "../../../components/MoviePresentation/artwork";
+import { getSessionsByDate, getMvpMovies } from "../../../services/movies.services";
+import styles from "./Home.module.css";
 
-/*
- Agrupa una lista de sesiones por película, devolviendo un array donde cada elemento contiene:
-- la película
-- todas sus sesiones asociadas
-*/
-function groupSessionsByMovie(sessions: any[]) {
-  const map: Record<
-    string,
-    {
-      movie: any;
-      sessions: any[];
-    }
-  > = {};
+type DailySession = Session & { movie: Movie };
+
+function groupSessionsByMovie(sessions: DailySession[]) {
+  const groups = new Map<string, { movie: Movie; sessions: DailySession[] }>();
 
   for (const session of sessions) {
-    const movieId = session.movie._id;
-
-    if (!map[movieId]) {
-      map[movieId] = {
-        movie: session.movie,
-        sessions: [],
-      };
-    }
-
-    map[movieId].sessions.push(session);
+    const { movie } = session;
+    const group = groups.get(movie._id);
+    if (group) group.sessions.push(session);
+    else groups.set(movie._id, { movie, sessions: [session] });
   }
 
-  return Object.values(map); // [ { movie, sessions: [...] }, ... ]
+  return Array.from(groups.values());
 }
 
-// genera N días a partir de hoy, esta función la usamos para generar los días en el carrusel
-function generateDays(count: number = 10): any[] {
-  const today = new Date();
-  const days: any[] = [];
-
-  const weekdayNames = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-  const monthNames = [
-    "ene",
-    "feb",
-    "mar",
-    "abr",
-    "may",
-    "jun",
-    "jul",
-    "ago",
-    "sep",
-    "oct",
-    "nov",
-    "dic",
-  ];
-
-  for (let i = 0; i < count; i++) {
-    const date = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() + i,
-    );
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0"); //sumamos 1 para que el mes este correcto
-    const day = String(date.getDate()).padStart(2, "0");
-    const isoDate = `${year}-${month}-${day}`; // para el backend
-    const weekday = weekdayNames[date.getDay()]; // aqui nos da el día de la semana
-    const monthLabel = monthNames[date.getMonth()]; // aqui nos da el nombre mes exacto
-
-    const label = i === 0 ? "Hoy" : `${weekday} ${day} ${monthLabel}`; // si i es igual a cero pondrá hoy
-
-    days.push({
-      id: `d${i + 1}`,
-      label,
-      date: isoDate,
-    });
-  }
-
-  return days;
-}
+const timeFormat = new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 export function Home() {
-  const navigate = useNavigate();
-  const [days] = useState(() => generateDays(20)); // 20 días a partir de hoy
-  const [selectedDayId, setSelectedDayId] = useState("d1");
-  const [sessions, setSessions] = useState([]);
-  const [isLoadingSessions, setIsLoadingSessions] = useState(false);
-
-  // pelis MVP para el carrusel principal
-  const [mvpMovies, setMvpMovies] = useState<any[]>([]);
-  const [loadingMvp, setLoadingMvp] = useState(true);
+  const location = useLocation();
+  const [days] = useState(() => generateDays(20));
+  const [selectedDayId, setSelectedDayId] = useState(() => {
+    const date = new URLSearchParams(location.search).get("fecha");
+    return days.find((day) => day.date === date)?.id ?? days[0].id;
+  });
+  const scheduleHeading = useRef<HTMLHeadingElement>(null);
+  const selectedDay = days.find((day) => day.id === selectedDayId) ?? days[0];
+  const [daily, setDaily] = useState<{ date: string; state: LoadState; sessions: DailySession[] }>({
+    date: "",
+    state: "loading",
+    sessions: [],
+  });
+  const [featured, setFeatured] = useState<{ state: LoadState; movies: Movie[] }>({
+    state: "loading",
+    movies: [],
+  });
 
   useEffect(() => {
-    async function loadMvp() {
-      try {
-        setLoadingMvp(true);
-        const respuesta = await getMvpMovies();
-        setMvpMovies(respuesta);
-      } catch (err) {
-        console.error("Error cargando MVP pelis", err);
-        setMvpMovies([]);
-      } finally {
-        setLoadingMvp(false);
-      }
-    }
+    if (location.hash !== "#agenda") return;
+    const frame = requestAnimationFrame(() => scheduleHeading.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [location.hash, location.key]);
 
-    loadMvp();
+  useEffect(() => {
+    let active = true;
+    getMvpMovies().then(
+      (movies: Movie[]) => { if (active) setFeatured({ state: "ready", movies }); },
+      () => { if (active) setFeatured({ state: "error", movies: [] }); },
+    );
+    return () => { active = false; };
   }, []);
 
-  async function getSessions() {
-    const selectedDay = days.find((d) => d.id === selectedDayId);
-    if (!selectedDay) return;
-
-    try {
-      setIsLoadingSessions(true);
-      const respuesta = await getSessionsByDate(selectedDay.date);
-      setSessions(respuesta);
-    } catch (err) {
-      console.error(err);
-      setSessions([]);
-    } finally {
-      setIsLoadingSessions(false);
-    }
-  }
   useEffect(() => {
-    getSessions();
-  }, [selectedDayId, days]);
+    const date = selectedDay.date;
+    let active = true;
+    getSessionsByDate(date).then(
+      (sessions: DailySession[]) => { if (active) setDaily({ date, state: "ready", sessions }); },
+      () => { if (active) setDaily({ date, state: "error", sessions: [] }); },
+    );
+    return () => { active = false; };
+  }, [selectedDay.date]);
 
-  const grouped = groupSessionsByMovie(sessions as any);
+  const loadingFeatured = featured.state === "loading";
+  const loadingDaily = daily.date !== selectedDay.date || daily.state === "loading";
+  const grouped = groupSessionsByMovie(daily.sessions);
+  const multipleFeatured = featured.movies.length > 1;
 
   return (
-    <div className={estilos.homePage}>
-      {/* MVP  PELÍCULAS DEL MES */}
-      {loadingMvp ? (
-        // Esqueleto de carga
-        <div className={`${estilos.mySwiper} ${estilos.mvpSkeleton}`}>
-          <div className={estilos.skeletonHeroWrapper}>
-            <div className={estilos.skeletonHero} />
-          </div>
+    <div className={styles.home}>
+      <h1 className={ui.visuallyHidden}>Cineverse</h1>
+
+      <section className={`${ui.shell} ${styles.featured}`} aria-label="Películas destacadas">
+        {loadingFeatured && <span role="status" className={ui.visuallyHidden}>Cargando películas destacadas…</span>}
+        <div className={styles.hero} aria-busy={loadingFeatured}>
+          {loadingFeatured ? (
+            <div className={styles.heroSkeleton} aria-hidden="true">
+              <div className={styles.heroContent}>
+                <p className={ui.eyebrow}>En portada</p>
+                <div className={`${ui.skeleton} ${styles.skeletonTitle}`} />
+                <div className={`${ui.skeleton} ${styles.skeletonMeta}`} />
+                <div className={`${ui.skeleton} ${styles.skeletonAction}`} />
+              </div>
+              <div className={styles.paginationSkeleton}>
+                {Array.from({ length: 3 }, (_, index) => <div key={index} className={ui.skeleton} />)}
+              </div>
+              <div className={styles.controls}><SwiperNavButtons placeholder /></div>
+            </div>
+          ) : featured.movies.length ? (
+            <Swiper
+              slidesPerView={1}
+              loop={multipleFeatured}
+              pagination={multipleFeatured ? { clickable: true } : false}
+              a11y={{
+                slideLabelMessage: "{{index}} de {{slidesLength}}",
+                paginationBulletMessage: "Ir a la película destacada {{index}}",
+              }}
+              modules={[A11y, Pagination]}
+              className={styles.swiper}
+            >
+              {featured.movies.map((movie, index) => {
+                const backdrop = getBackdropUrl(movie.mvpImageUrl);
+                const image = backdrop || movie.posterUrl;
+                const meta = [movie.genre?.split(/[.|,]/)[0]?.trim(), movie.duration > 0 && `${movie.duration} min`, movie.ageRating].filter(Boolean);
+
+                return (
+                  <SwiperSlide key={movie._id} className={styles.slide}>
+                    {({ isActive }) => (
+                      <article className={styles.heroFilm} aria-hidden={!isActive}>
+                        {image && (
+                          <picture className={backdrop ? styles.heroMedia : `${styles.heroMedia} ${styles.posterBackdrop}`}>
+                            <img src={image} alt="" loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />
+                          </picture>
+                        )}
+                        <div className={styles.heroContent}>
+                          <p className={ui.eyebrow}>En portada</p>
+                          <h2 className={ui.title}>{movie.title}</h2>
+                          {meta.length > 0 && <p className={styles.heroMeta}>{meta.join(" · ")}</p>}
+                          <Link className={ui.action} to={`/billboard/${movie._id}`} tabIndex={isActive ? undefined : -1}>Ver detalles</Link>
+                        </div>
+                      </article>
+                    )}
+                  </SwiperSlide>
+                );
+              })}
+              {multipleFeatured && <div slot="container-end" className={styles.controls}><SwiperNavButtons /></div>}
+            </Swiper>
+          ) : (
+            <div className={styles.heroStatus} role={featured.state === "error" ? "alert" : "status"}>
+              <p className={ui.eyebrow}>En portada</p>
+              <h2 className={ui.sectionTitle}>
+                {featured.state === "error" ? "No se pudieron cargar las destacadas" : "Todavía no hay películas destacadas"}
+              </h2>
+              <Link className={ui.action} to="/billboard">Ver cartelera</Link>
+            </div>
+          )}
         </div>
-      ) : mvpMovies.length === 0 ? (
-        // Mensaje cuando no hay MVP configuradas
-        <div className={`${estilos.mySwiper} ${estilos.mvpEmptySlide}`}>
-          <h2 className={estilos.tittleImg}>Sin películas destacadas</h2>
-          <p>
-            Configura las películas MVP en el panel de administración para
-            mostrarlas aquí.
-          </p>
-        </div>
-      ) : (
-        // Swiper normal con las películas MVP
-        <Swiper
-          slidesPerView={1}
-          spaceBetween={30}
-          centeredSlides={true}
-          loop={mvpMovies.length > 1}
-          autoplay={
-            mvpMovies.length > 1
-              ? {
-                  delay: 7500,
-                  disableOnInteraction: false,
-                }
-              : false
-          }
-          pagination={{
-            clickable: true,
-          }}
-          navigation={true}
-          modules={[Autoplay, Pagination, Navigation]}
-          className={estilos.mySwiper}
-        >
-          {mvpMovies.map((movie: any) => {
-            const heroSrc = movie.mvpImageUrl || movie.posterUrl;
+      </section>
 
-            return (
-              <SwiperSlide key={movie._id} className={estilos.heroSlide}>
-                {/* TEXTO + BOTÓN (CAPA SUPERIOR) */}
-                <div className={estilos.heroContent}>
-                  <h2 className={estilos.tittleImg}>{movie.title}</h2>
-                  <button
-                    className={estilos.botonImg}
-                    onClick={() => navigate(`/billboard/${movie._id}`)}
-                  >
-                    Ver detalles
-                  </button>
-                </div>
-
-                {/* IMAGEN CON LATERALES OSCUROS */}
-                <div className={estilos.heroImageWrapper}>
-                  <img
-                    className={estilos.heroImage}
-                    src={heroSrc}
-                    alt={movie.title}
-                  />
-                </div>
-              </SwiperSlide>
-            );
-          })}
-
-          {/* BOTONES PERSONALIZADOS DEL SWIPER */}
-          <SwiperNavButtons />
-        </Swiper>
-      )}
-
-      {/* CARRUSEL DE DÍAS */}
-      <DayCarousel
-        days={days}
-        selectedDayId={selectedDayId}
-        onChange={setSelectedDayId}
-        loading={isLoadingSessions}
-      />
-
-      {/* CARTELERA DEL DÍA (AGRUPADA POR PELÍCULA) */}
-      <section className={estilos.dailySchedule}>
-        <header className={estilos.dailyScheduleHeader}>
-          <h2 className={estilos.dailyScheduleTitle}>Cartelera del día</h2>
-          <p className={estilos.dailyScheduleSubtitle}>
-            Elige tu sesión para el día seleccionado.
-          </p>
+      <section className={`${ui.shell} ${styles.schedule}`} aria-labelledby="agenda">
+        <header className={styles.scheduleHeader}>
+          <h2 id="agenda" ref={scheduleHeading} tabIndex={-1} className={ui.sectionTitle}>Cartelera del día</h2>
+          <Link to="/billboard" className={ui.secondaryAction}>Todas las películas</Link>
         </header>
-
-        {/* Loader justo debajo del título */}
-        {isLoadingSessions && (
-          <div className={estilos.loaderWrapper}>
-            <div className={estilos.loader}></div>
-            <p className={estilos.loaderText}>Cargando sesiones de cine...</p>
-          </div>
-        )}
-
-        {/* Solo mensaje vacío si NO está cargando */}
-        {!isLoadingSessions && grouped.length === 0 && (
-          <p className={estilos.emptyState}>No hay sesiones para este día.</p>
-        )}
-
-        {/* Pelis solo cuando NO está cargando */}
-        {!isLoadingSessions && (
-          <div className={estilos.moviesGrid}>
-            {grouped.map(({ movie, sessions }) => (
-              <article key={movie._id} className={estilos.movieCard}>
-                {/* POSTER → MovieDetail */}
-                <div
-                  className={estilos.moviePoster}
-                  onClick={() => navigate(`/billboard/${movie._id}`)}
-                  style={{ cursor: "pointer" }}
-                >
-                  <img
-                    src={movie.posterUrl}
-                    alt={movie.title}
-                    className={estilos.moviePosterImg}
-                  />
-                </div>
-
-                {/* INFO + HORARIOS */}
-                <div className={estilos.movieInfo}>
-                  <div
-                    className={estilos.movieInfoHeader}
-                    onClick={() => navigate(`/billboard/${movie._id}`)}
-                    style={{ cursor: "pointer" }}
-                  >
-                    <h3 className={estilos.movieTitle}>{movie.title}</h3>
-                  </div>
-
-                  <p className={estilos.movieDescription}>
-                    {movie.description}
-                  </p>
-
-                  <div className={estilos.sessionsHeader}>
-                    <span className={estilos.sessionsLabel}>
-                      Sesiones disponibles
-                    </span>
-                    <span className={estilos.sessionsHint}>
-                      Toca un horario para continuar con la compra
-                    </span>
-                  </div>
-
-                  <div className={estilos.sessionsGrid}>
-                    {sessions.map((s: any) => {
-                      const isPast =
-                        new Date(s.startTime).getTime() < Date.now();
-                      return (
-                        <button
-                          key={s._id}
-                          className={`${estilos.sessionButton} ${isPast ? estilos.sessionPast : ""}`}
-                          onClick={() =>
-                            !isPast && navigate(`/sessions/${s._id}`)
-                          }
-                          disabled={isPast}
-                        >
-                          <span className={estilos.sessionTime}>
-                            {new Date(s.startTime).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                          <span className={estilos.sessionRoom}>
-                            {s.room?.name ?? "Sala"}
-                          </span>
-                        </button>
-                      );
-                    })}
+        <DayCarousel days={days} selectedDayId={selectedDayId} onChange={setSelectedDayId} loading={loadingDaily} placeholder={daily.date === ""} />
+        {loadingDaily && <span role="status" className={ui.visuallyHidden}>Cargando sesiones…</span>}
+        <div className={styles.scheduleResults} aria-busy={loadingDaily}>
+          {loadingDaily ? (
+            <div className={styles.moviesGrid} aria-hidden="true">
+              {Array.from({ length: 2 }, (_, index) => (
+                <div key={index} className={styles.movieCard}>
+                  <div className={`${ui.poster} ${ui.skeleton}`} />
+                  <div className={styles.movieInfo}>
+                    <div className={`${ui.skeleton} ${styles.cardTitleSkeleton}`} />
+                    <div className={`${ui.skeleton} ${styles.skeletonMeta}`} />
+                    <p className={styles.sessionLabel}>Sesiones disponibles</p>
+                    <div className={styles.sessionsGrid}>
+                      <div className={`${ui.session} ${ui.skeleton} ${ui.sessionPlaceholder}`} />
+                    </div>
                   </div>
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          ) : daily.state === "error" ? (
+            <p className={ui.status} role="alert">No se pudieron cargar las sesiones de este día.</p>
+          ) : !grouped.length ? (
+            <p className={ui.status} role="status">No hay sesiones programadas para este día.</p>
+          ) : (
+            <div className={styles.moviesGrid}>
+              {grouped.map(({ movie, sessions }) => {
+                const meta = [movie.duration > 0 && `${movie.duration} min`, movie.ageRating].filter(Boolean);
+                return (
+                  <article key={movie._id} className={styles.movieCard}>
+                    <Link to={`/billboard/${movie._id}`} aria-label={`Ver ficha de ${movie.title}`} className={ui.poster}>
+                      {movie.posterUrl && <img src={movie.posterUrl} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />}
+                    </Link>
+                    <div className={styles.movieInfo}>
+                      <h3 className={styles.movieTitle}><Link to={`/billboard/${movie._id}`}>{movie.title}</Link></h3>
+                      {meta.length > 0 && <p className={ui.meta}>{meta.join(" · ")}</p>}
+                      <p className={styles.sessionLabel}>Sesiones disponibles</p>
+                      <div className={styles.sessionsGrid}>
+                        {sessions.map((session) => {
+                          const isPast = new Date(session.startTime).getTime() < Date.now();
+                          const time = timeFormat.format(new Date(session.startTime));
+                          const room = session.room?.name ?? "Sala";
+                          const label = isPast ? `${time}, ${room}, sesión pasada` : `Reservar a las ${time}, ${room}`;
+                          const content = <><time dateTime={session.startTime}>{time}</time><span>{room}</span></>;
+                          return isPast ? (
+                            <button key={session._id} type="button" disabled className={ui.session} aria-label={label}>{content}</button>
+                          ) : (
+                            <Link key={session._id} to={`/sessions/${session._id}`} className={ui.session} aria-label={label}>{content}</Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

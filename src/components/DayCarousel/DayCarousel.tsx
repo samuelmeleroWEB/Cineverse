@@ -1,99 +1,75 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { generateDays } from "./days";
 import styles from "./DayCarousel.module.css";
 
-export interface DayItem {
-  id: string;
-  label: string;
-}
-
 interface DayCarouselProps {
-  days: DayItem[];
+  days: ReturnType<typeof generateDays>;
   selectedDayId: string;
   onChange: (dayId: string) => void;
-  visibleCount?: number;
   loading?: boolean;
+  placeholder?: boolean;
 }
 
-const DayCarousel: React.FC<DayCarouselProps> = ({
+export default function DayCarousel({
   days,
   selectedDayId,
   onChange,
-  visibleCount: visibleCountProp,
   loading = false,
-}) => {
-  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+  placeholder = false,
+}: DayCarouselProps) {
+  const rail = useRef<HTMLDivElement>(null);
+  const selectedButton = useRef<HTMLButtonElement>(null);
+  const currentIndex = days.findIndex((day) => day.id === selectedDayId);
 
   useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+    const container = rail.current;
+    const button = selectedButton.current;
+    if (!container || !button) return;
 
-  const visibleCount = visibleCountProp ?? (windowWidth < 768 ? 3 : 5);
-  
-
-  const [startIndex, setStartIndex] = useState(0);
-  const currentIndex = days.findIndex((d) => d.id === selectedDayId);
-
-  const endIndex = startIndex + visibleCount;
-  const visibleDays = days.slice(startIndex, endIndex);
-
-  const ensureVisibleWindow = (targetIndex: number) => {
-    const half = Math.floor(visibleCount / 2);
-    let newStart = targetIndex - half;
-    if (newStart < 0) newStart = 0;
-    if (newStart > days.length - visibleCount) {
-      newStart = Math.max(days.length - visibleCount, 0);
+    const left = button.offsetLeft - 5;
+    const right = left + button.offsetWidth + 10;
+    if (left < container.scrollLeft) container.scrollTo({ left });
+    if (right > container.scrollLeft + container.clientWidth) {
+      container.scrollTo({ left: right - container.clientWidth });
     }
-    return newStart;
-  };
-  const handleNext = () => {
-    if (loading) return;
-    if (currentIndex === -1 || currentIndex >= days.length - 1) return;
-    const newIndex = currentIndex + 1;
-    onChange(days[newIndex].id);
-    setStartIndex(ensureVisibleWindow(newIndex));
-  };
+  }, [selectedDayId, placeholder]);
 
-  const handlePrev = () => {
-    if (loading) return;
-    if (currentIndex <= 0) return;
-    const newIndex = currentIndex - 1;
-    onChange(days[newIndex].id);
-    setStartIndex(ensureVisibleWindow(newIndex));
-  };
-
-  const handleClickDay = (dayId: string) => {
-    if (loading) return;
-    const index = days.findIndex((d) => d.id === dayId);
-    onChange(dayId);
-    if (index === -1) return;
-    setStartIndex(ensureVisibleWindow(index));
-  };
+  function move(direction: number) {
+    const day = days[currentIndex + direction];
+    if (currentIndex >= 0 && !loading && !placeholder && day) onChange(day.id);
+  }
 
   return (
-    <div className={styles.wrapper}>
+    <div className={styles.wrapper} role="group" aria-label="Fecha de la sesión" aria-hidden={placeholder || undefined}>
       <button
         type="button"
         className={styles.arrow}
-        onClick={handlePrev}
-        disabled={loading || currentIndex <= 0}
+        onClick={() => move(-1)}
+        aria-label="Día anterior"
+        aria-disabled={loading || currentIndex <= 0}
+        disabled={placeholder}
       >
-        ◀
+        <FiChevronLeft aria-hidden="true" />
       </button>
 
-      <div className={styles.container}>
-        {visibleDays.map((day) => {
-          const isActive = day.id === selectedDayId;
+      <div className={styles.container} ref={rail}>
+        {days.map((day) => {
+          const active = day.id === selectedDayId;
           return (
             <button
               key={day.id}
+              ref={active ? selectedButton : undefined}
               type="button"
-              onClick={() => handleClickDay(day.id)}
-              className={`${styles.dayButton} ${isActive ? styles.active : ""}`}
-              disabled={loading}
+              onClick={() => { if (!loading) onChange(day.id); }}
+              className={styles.dayButton}
+              aria-pressed={active}
+              aria-disabled={loading}
+              aria-label={day.fullLabel}
+              disabled={placeholder}
             >
-              {day.label}
+              <span>{day.label}</span>
+              <time dateTime={day.date}>{day.caption}</time>
             </button>
           );
         })}
@@ -102,15 +78,13 @@ const DayCarousel: React.FC<DayCarouselProps> = ({
       <button
         type="button"
         className={styles.arrow}
-        onClick={handleNext}
-        disabled={
-          loading || currentIndex === -1 || currentIndex >= days.length - 1
-        }
+        onClick={() => move(1)}
+        aria-label="Día siguiente"
+        aria-disabled={loading || currentIndex < 0 || currentIndex >= days.length - 1}
+        disabled={placeholder}
       >
-        ▶
+        <FiChevronRight aria-hidden="true" />
       </button>
     </div>
   );
-};
-
-export default DayCarousel;
+}
